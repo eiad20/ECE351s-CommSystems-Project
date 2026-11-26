@@ -31,17 +31,31 @@ plot(time_range, AMI(1, :))
 hold on
 plot(time_range, P_NRZ(1, :))
 ylim([-1.2,1.2])
+title("Waveform of 10101010")
+xlabel("time(s)")
+ylabel("Voltage(V)")
+legend("AMI","Polar NRZ", "location", "southeast")
 
 subplot(1,3,2);
 plot(time_range, AMI(2, :))
 hold on
 plot(time_range, P_NRZ(2, :))
 ylim([-1.2,1.2])
+title("Waveforms of 11111111")
+xlabel("time(s)")
+ylabel("Voltage(V)")
+legend("AMI","Polar NRZ", "location", "southeast")
+
 
 subplot(1,3,3);
 plot(time_range, AMI(3, :))
 hold on
 plot(time_range, P_NRZ(3, :))
 ylim([-1.2,1.2])
-#print("digB_1_figures/CLK_Recovery_Patterns.png")
+title("Waveforms of 00000000")
+xlabel("time(s)")
+ylabel("Voltage(V)")
+legend("AMI","Polar NRZ")
+
+print("digB_1_figures/CLK_Recovery_Patterns.png")
 hold off;
