@@ -17,17 +17,17 @@ for (d = bit_stream)
   P_NRZ = [P_NRZ, (2*d-1)*ones(1, 1/dt)];
 endfor
 
-##figure('Position', [100, 100, 960, 360]);
-##plot(time_range, AMI)
-##hold on
-##plot(time_range, P_NRZ)
-##title("Waveforms")
-##xlabel("time(s)")
-##ylabel("Voltage(V)")
-##ylim([-1.2,1.2])
-##legend("AMI","Polar NRZ")
-##print("digB_1_figures/time_domain_waveform.png")
-##hold off;
+figure('Position', [100, 100, 960, 360]);
+plot(time_range, AMI)
+hold on
+plot(time_range, P_NRZ)
+title("Waveforms")
+xlabel("time(s)")
+ylabel("Voltage(V)")
+ylim([-1.2,1.2])
+legend("AMI","Polar NRZ")
+#print("digB_1_figures/time_domain_waveform.png")
+hold off;
 
 ######Power Spectral Density
 
@@ -60,15 +60,17 @@ AMI_Power = (dt/length(freq_range)) * abs(AMI_Spectrum).^2;
 P_NRZ_Power = (dt/length(freq_range)) * abs(P_NRZ_Spectrum).^2;
 
 figure('Position', [100, 100, 960, 360]);
+
 subplot(1,2,1);
 plot(freq_range, AMI_Power);
 title("AMI PSD")
 xlabel("frequency(Hz)")
 ylabel("Power Spectral Density(W/Hz)")
+
 subplot(1,2,2);
 plot(freq_range, P_NRZ_Power);
-
 title("Polar NRZ PSD")
 xlabel("frequency(Hz)")
 ylabel("Power Spectral Density(W/Hz)")
-print("digB_1_figures/Power_16384bits.png");
+
+#print("digB_1_figures/Power_16384bits.png");
