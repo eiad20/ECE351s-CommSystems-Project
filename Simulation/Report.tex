@@ -517,6 +517,213 @@ fprintf('         interior rms err (phasing)=%.4f  (filter)=%.4f\n', rms(m_rec_p
 
 \subsection{Part B: Frequency Modulation}
 
+\subsubsection{Item 1: FM Signal Generation and Time-Domain Analysis}
+
+For the single-tone message $m(t) = \cos(2\pi f_m t)$ with $f_m = 20\text{ Hz}$ ($T_m = 50\text{ ms}$) and an unmodulated carrier of amplitude $A_c = 1\text{ V}$ and frequency $f_c = 500\text{ Hz}$, the instantaneous frequency is $f_i(t) = f_c + k_f m(t) = f_c + \Delta f \cos(2\pi f_m t)$. Integrating $f_i(t)$ yields the FM waveform:
+\begin{equation}
+s(t) = A_c \cos\!\left(2\pi f_c t + \beta \sin(2\pi f_m t)\right), \qquad \beta = \frac{\Delta f}{f_m} \tag{B.1}
+\end{equation}
+where $\beta$ is the modulation index and $\Delta f = \beta f_m$ is the peak frequency deviation. Using a sampling frequency $f_s = 20{,}000\text{ Hz}$ ($T_s = 0.05\text{ ms}$, $40$ samples per carrier cycle) over an observation duration $T = 1\text{ s}$ ($N = 20{,}000$ samples, $\Delta f_{\text{bin}} = f_s/N = 1\text{ Hz}$), the three FM signals are generated for $\beta = 0.2$, $1.0$, and $5.0$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{Octave Scripts/Analog_PB_Figs/FigB1_FM_Time Domain.png}
+    \caption{Item 1: Time-domain FM waveforms $s(t)$ over two message cycles ($0$--$100\text{ ms}$) for $\beta = 0.2$ (top), $\beta = 1.0$ (middle), and $\beta = 5.0$ (bottom).}
+    \label{fig:B_time}
+\end{figure}
+
+\paragraph{How they differ, and why:}
+\begin{itemize}
+    \item \textbf{Constant envelope:} All three signals stay bounded between $-1\text{ V}$ and $+1\text{ V}$ because the message modulates the phase/frequency argument rather than the amplitude.
+    \item \textbf{Increasing frequency swing:} Peak deviation $\Delta f = \beta f_m$ rises from $4.0\text{ Hz}$ ($\beta = 0.2$, $f_i \in [496, 504]\text{ Hz}$) to $20.0\text{ Hz}$ ($\beta = 1.0$, $f_i \in [480, 520]\text{ Hz}$) and $100.0\text{ Hz}$ ($\beta = 5.0$, $f_i \in [400, 600]\text{ Hz}$).
+    \item \textbf{Cycle compression and stretching:} At $\beta = 0.2$, the swing is under $1\%$ of $f_c$, so the waveform closely resembles an unmodulated $500\text{ Hz}$ tone. At $\beta = 1.0$, mild crowding and spreading appear across each $50\text{ ms}$ cycle. At $\beta = 5.0$, zero-crossings crowd tightly near $0$--$10\text{ ms}$ and $50$--$60\text{ ms}$ and spread noticeably near $20$--$35\text{ ms}$ and $70$--$85\text{ ms}$.
+\end{itemize}
+
+\subsubsection{Item 2: Magnitude Spectra and Significant Side Frequencies}
+
+By the Jacobi--Anger expansion, a single-tone FM signal decomposes into discrete spectral lines at $f_c \pm n f_m$ weighted by Bessel functions of the first kind, $J_n(\beta)$:
+\begin{equation}
+s(t) = A_c \sum_{n=-\infty}^{\infty} J_n(\beta)\cos\!\left(2\pi(f_c + n f_m)t\right) \tag{B.2}
+\end{equation}
+
+Because $T = 1\text{ s}$ holds an exact integer number of cycles for both $f_m = 20\text{ Hz}$ and $f_c = 500\text{ Hz}$, the normalized FFT magnitude $|S(f)| = \frac{1}{N/2}|\text{FFT}\{s(t)\}|$ has zero spectral leakage and matches $|J_n(\beta)|A_c$.
+
+A side frequency is significant if its amplitude exceeds $1\%$ of the unmodulated carrier amplitude ($0.01 A_c = 0.01\text{ V}$). By symmetry around $f_c$, each order $n \ge 1$ above threshold contributes one pair ($f_c \pm n f_m$):
+\begin{itemize}
+    \item \textbf{$\beta = 0.2$:} Carrier $|J_0(0.2)| = 0.990$; only $n = 1$ exceeds $0.01$, giving $1$ pair ($2$ side frequencies) at $480\text{ Hz}$ and $520\text{ Hz}$.
+    \item \textbf{$\beta = 1.0$:} Carrier $|J_0(1.0)| = 0.765$; orders $n = 1, 2, 3$ exceed $0.01$, giving $3$ pairs ($6$ side frequencies) across $440$--$560\text{ Hz}$.
+    \item \textbf{$\beta = 5.0$:} Carrier drops to $|J_0(5.0)| = 0.178$; orders $n = 1 \dots 8$ exceed $0.01$, giving $8$ pairs ($16$ side frequencies) across $340$--$660\text{ Hz}$, with non-monotonic Bessel lobes that exceed the carrier itself.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{Octave Scripts/Analog_PB_Figs/FigB2_FM_Spectra.png}
+    \caption{Item 2: Magnitude spectra $|S(f)|$ for $\beta = 0.2$ (top), $\beta = 1.0$ (middle), and $\beta = 5.0$ (bottom), with the dashed red line marking the $1\%$ threshold ($0.01 A_c$).}
+    \label{fig:B_spectra}
+\end{figure}
+
+\subsubsection{Item 3: Bandwidth Estimation and Carson's Rule}
+
+Using the outermost significant sideband index $n_{\max}$ from the spectrum, the occupied $1\%$ bandwidth is $B_{\text{spec}} = 2 n_{\max} f_m$, while Carson's rule gives:
+\begin{equation}
+B_{\text{Carson}} = 2(\Delta f + f_m) = 2 f_m(\beta + 1) \tag{B.3}
+\end{equation}
+
+Comparing the two across all three modulation indices:
+\begin{itemize}
+    \item \textbf{Narrowband ($\beta = 0.2$):} $B_{\text{spec}} = 40.0\text{ Hz}$ vs.\ $B_{\text{Carson}} = 48.0\text{ Hz}$ (overestimates by $8.0\text{ Hz}$, or $+20\%$).
+    \item \textbf{Transitional ($\beta = 1.0$):} $B_{\text{spec}} = 120.0\text{ Hz}$ vs.\ $B_{\text{Carson}} = 80.0\text{ Hz}$ (underestimates by $40.0\text{ Hz}$, or $-33.3\%$).
+    \item \textbf{Wideband ($\beta = 5.0$):} $B_{\text{spec}} = 320.0\text{ Hz}$ vs.\ $B_{\text{Carson}} = 240.0\text{ Hz}$ (underestimates by $80.0\text{ Hz}$, or $-25.0\%$).
+\end{itemize}
+
+\paragraph{Accuracy:} Carson's rule is tuned to enclose roughly $98\%$ of total signal power rather than every spectral line above $1\%$ of the carrier amplitude (power scales with amplitude squared). Thus, it is conservative for narrowband FM ($\beta \ll 1$) but underestimates the strict $1\%$ amplitude span for transitional and wideband FM ($\beta \ge 1$).
+
+\subsubsection{Item 4: Verification of NBFM ($\beta = 0.2$) and Comparison with AM}
+
+At $\beta = 0.2$, the carrier has amplitude $|J_0(0.2)| = 0.990$, the first sideband pair ($480\text{ Hz}$ and $520\text{ Hz}$) has $|J_1(0.2)| = 0.100$, and the second pair ($460\text{ Hz}$ and $540\text{ Hz}$) is $|J_2(0.2)| \approx 0.005 < 0.01$. Because all higher-order sidebands ($n \ge 2$) fall below the $1\%$ threshold, the signal behaves as a narrowband FM signal:
+\begin{equation}
+s_{\text{NBFM}}(t) \approx A_c \cos(2\pi f_c t) - A_c \beta \sin(2\pi f_m t)\sin(2\pi f_c t) \tag{B.4}
+\end{equation}
+
+Compared with an AM signal carrying the same message at $\mu = 0.2$,
+\[
+s_{\text{AM}}(t) = A_c\bigl(1 + \mu \cos(2\pi f_m t)\bigr)\cos(2\pi f_c t),
+\]
+both exhibit a carrier near $1.0\text{ V}$ and one pair of dominant sidebands at $f_c \pm 20\text{ Hz}$ ($\approx 0.10\text{ V}$), occupying the same $40.0\text{ Hz}$ bandwidth ($2f_m$). In Figure~\ref{fig:B_nbfm_am}, the dashed red AM curve overlaps the solid blue NBFM curve on the main components while the negligible $n = \pm 2$ NBFM lines remain visible below threshold; physically, NBFM's lower sideband is phase-inverted relative to AM, maintaining a constant envelope.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{Octave Scripts/Analog_PB_Figs/FigB3_NBFM_vs_AM.png}
+    \caption{Item 4: Overlaid magnitude spectra of exact NBFM ($\beta = 0.2$) and AM ($\mu = 0.2$).}
+    \label{fig:B_nbfm_am}
+\end{figure}
+
+\subsubsection{Summary of Numerical Results}
+
+Table~\ref{tab:part_b_summary} consolidates the numerical results obtained for Analog Part~B.
+
+\begin{table}[H]
+\centering
+\caption{Consolidated numerical results for Analog Part~B ($f_m = 20\text{ Hz}$, $f_c = 500\text{ Hz}$, $A_c = 1\text{ V}$, $f_s = 20{,}000\text{ Hz}$, $T = 1\text{ s}$).}
+\label{tab:part_b_summary}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{c c c c c c c}
+\toprule
+$\boldsymbol{\beta}$ & \textbf{$\Delta f = \beta f_m$} & \textbf{Carrier $|J_0(\beta)|$} & \textbf{Sig.\ Sideband} & \textbf{Total Sig.\ Side} & \textbf{Spectral BW} & \textbf{Carson's Rule} \\
+ &  &  & \textbf{Pairs} & \textbf{Frequencies} & \textbf{($1\%$ criterion)} & \textbf{BW} \\
+\midrule
+$0.2$ & $4.0\text{ Hz}$ & $0.990$ & $1$ ($n = 1$) & $2$ & $40.0\text{ Hz}$ & $48.0\text{ Hz}$ \\
+$1.0$ & $20.0\text{ Hz}$ & $0.765$ & $3$ ($n = 1, 2, 3$) & $6$ & $120.0\text{ Hz}$ & $80.0\text{ Hz}$ \\
+$5.0$ & $100.0\text{ Hz}$ & $0.178$ & $8$ ($n = 1 \dots 8$) & $16$ & $320.0\text{ Hz}$ & $240.0\text{ Hz}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection*{Octave Implementation (Analog Part B).}
+\begin{lstlisting}[frame=single, breaklines=true, basicstyle=\ttfamily\scriptsize]
+clear; clc; close all;
+
+%% Parameters
+fm = 20;            % Message frequency (Hz)
+fc = 500;           % Carrier frequency (Hz)
+Ac = 1;             % Unmodulated carrier amplitude
+betas = [0.2, 1, 5];
+
+% Sampling setup (choose T so df = fs/N is small enough to resolve 20 Hz spacing)
+fs = 20000;         % Sampling frequency (Hz)
+T  = 1;             % Observation duration (s) -> df = 1 Hz
+N  = fs * T;
+t  = (0:N-1)/fs;
+
+m = cos(2*pi*fm*t);
+
+%% 1. Generate FM signals & plot in time domain
+s = zeros(length(betas), N);
+for k = 1:length(betas)
+    beta = betas(k);
+    % Single-tone FM: integral of cos(2*pi*fm*t) is sin(2*pi*fm*t)/(2*pi*fm)
+    % Phase deviation = beta * sin(2*pi*fm*t)
+    s(k, :) = Ac * cos(2*pi*fc*t + beta * sin(2*pi*fm*t));
+end
+
+figure('Name', 'FM Signals - Time Domain');
+for k = 1:length(betas)
+    subplot(3, 1, k);
+    plot(t*1000, s(k, :), 'LineWidth', 1.1);
+    xlim([0, 100]); % Zoom to 2 message cycles (50 ms each)
+    ylim([-1.3, 1.3]);
+    grid on;
+    title(sprintf('FM Signal in Time Domain (\\beta = %.1f)', betas(k)));
+    xlabel('Time (ms)');
+    ylabel('s(t)');
+end
+
+%% 2. Spectrum & significant side frequencies (> 1% of Ac)
+f = (-N/2:N/2-1)*(fs/N);
+threshold = 0.01 * Ac;
+
+figure('Name', 'FM Spectra');
+for k = 1:length(betas)
+    beta = betas(k);
+    S = fftshift(abs(fft(s(k, :))) / (N/2)); % Single-tone normalized amplitude
+
+    % Analytical Bessel-based count (avoids FFT spectral leakage errors)
+    max_n = 25;
+    n_vals = 1:max_n;
+    bessel_amps = abs(besselj(n_vals, beta)) * Ac;
+    j0_amp = abs(besselj(0, beta)) * Ac;
+
+    sig_pairs = sum(bessel_amps > threshold);
+    sig_sides = 2 * sig_pairs;
+
+    % Outermost significant sideband index (handles non-monotonic Bessel dips)
+    idx_last = find(bessel_amps > threshold, 1, 'last');
+    if isempty(idx_last), idx_last = 0; end
+
+    % Bandwidth estimates
+    bw_carson = 2 * fm * (beta + 1);
+    bw_spec   = 2 * idx_last * fm;
+
+    % Dynamic plot window based on Carson / spectral bandwidth
+    bw_plot = max(260, ceil(1.2 * max(bw_carson, bw_spec) / 2));
+
+    subplot(3, 1, k);
+    plot(f, S, 'LineWidth', 1.1);
+    hold on;
+    plot([f(1), f(end)], [threshold, threshold], '--r', 'LineWidth', 1.0);
+    text(fc + bw_plot*0.55, threshold + 0.08, '1% Threshold', 'Color', 'r');
+    xlim([fc - bw_plot, fc + bw_plot]);
+    ylim([0, 1.1]);
+    grid on;
+    title(sprintf('Magnitude Spectrum (\\beta = %.1f)', betas(k)));
+    xlabel('Frequency (Hz)');
+    ylabel('|S(f)|');
+
+    fprintf('beta = %.1f | J0 = %.3f | Sig. sides = %d (%d pairs) | Spec BW = %.1f Hz | Carson BW = %.1f Hz\n', ...
+        beta, j0_amp, sig_sides, sig_pairs, bw_spec, bw_carson);
+end
+
+%% 3. NBFM vs AM comparison for beta = 0.2
+beta_nb = 0.2;
+s_nbfm = Ac * cos(2*pi*fc*t + beta_nb * sin(2*pi*fm*t));
+s_am   = Ac * (1 + beta_nb * m) .* cos(2*pi*fc*t); % Same modulation index for comparison
+
+S_nbfm = fftshift(abs(fft(s_nbfm)) / (N/2));
+S_am   = fftshift(abs(fft(s_am))   / (N/2));
+
+figure('Name', 'NBFM vs AM (beta = 0.2)');
+plot(f, S_nbfm, 'b', 'LineWidth', 1.2); hold on;
+plot(f, S_am, '--r', 'LineWidth', 1.2);
+xlim([fc - 100, fc + 100]);
+ylim([0, 1.1]);
+grid on;
+legend('NBFM (\beta = 0.2)', 'AM (\mu = 0.2)');
+title('Spectrum Comparison: NBFM vs. AM');
+xlabel('Frequency (Hz)');
+ylabel('|S(f)|');
+\end{lstlisting}
+
 \subsection{Part C: Frequency Division Multiplexing and the Superheterodyne Receiver}
 
 \subsubsection{Item 1: FDM Signal Generation and Spectral Analysis}
