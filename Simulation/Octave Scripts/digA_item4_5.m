@@ -1,11 +1,9 @@
-% ECE 351s - Fundamentals of Communication Systems (Fall 2026)
-% (II) Digital Communication - Part A: Items 4 & 5 (Quantization and PCM)
 clear; close all; clc;
 
 fig_dir = 'digA_item4_5_figures';                 % relative folder for saved figures
 if ~exist(fig_dir, 'dir'), mkdir(fig_dir); end
 
-%% Message Signal (fs = 400 Hz = 4 x Nyquist) & True Asymmetric Range
+% Message Signal (fs = 400 Hz = 4 x Nyquist) & True Asymmetric Range
 fs = 400;                                         % Sampling frequency (Hz)
 Ts = 1 / fs;
 t  = 0 : Ts : 1 - Ts;                             % 1 second = 400 samples (10 periods)
@@ -22,7 +20,7 @@ axis([0 0.2 -1.6 1.6]);
 fname = regexprep(regexprep(ttl, '[^A-Za-z0-9]+', '_'), '^_|_$', '');
 print(fullfile(fig_dir, [fname '.png']), '-dpng', '-r200');
 
-% Finely sampled copy of one period (0.1 s) to obtain true Vmax and Vmin
+
 td   = 0 : 1/8000 : 0.1 - 1/8000;
 md   = cos(2*pi*20*td) + 0.5*cos(2*pi*50*td);
 Vmax = max(md);                                   % +1.5000 V
@@ -30,7 +28,7 @@ Vmin = min(md);                                   % -1.3529 V (asymmetric)
 R    = Vmax - Vmin;                               %  2.8529 V
 Psig = mean(m.^2);                                %  0.6250 W
 
-%% Item 4(a) & 4(b): Mid-Tread and Mid-Rise Quantizers & Error Bound Check
+% Mid-Tread and Mid-Rise Quantizers & Error Bound Check
 n_values   = [3, 4, 6, 8];
 SQNR_rise  = zeros(1, length(n_values));
 SQNR_tread = zeros(1, length(n_values));
@@ -39,7 +37,7 @@ for i = 1:length(n_values)
     n = n_values(i);
     L = 2^n;
 
-    % Mid-Tread Quantization (zero is a reconstruction level)
+    % Mid-Tread Quantization 
     Delta_tread = R / (L - 1);
     kmin  = round(Vmin / Delta_tread);
     tread = round(m / Delta_tread);
@@ -48,7 +46,7 @@ for i = 1:length(n_values)
     mq_tread  = tread * Delta_tread;
     err_tread = m - mq_tread;
 
-    % Mid-Rise Quantization (zero is a decision threshold)
+    % Mid-Rise Quantization 
     Delta_rise = R / L;
     rise = floor((m - Vmin) / Delta_rise);
     rise(rise > L - 1) = L - 1;
@@ -56,7 +54,7 @@ for i = 1:length(n_values)
     mq_rise  = Vmin + (rise + 0.5) * Delta_rise;
     err_rise = m - mq_rise;
 
-    % Item 4(b): Verify |error| <= Delta/2
+    %  Verify |error| <= Delta/2
     max_err_rise  = max(abs(err_rise));
     max_err_tread = max(abs(err_tread));
 
@@ -65,7 +63,7 @@ for i = 1:length(n_values)
     fprintf('n=%d (Tread): Max Error = %.5f V. Bound (Delta/2 = %.5f) Valid: %d\n', ...
         n, max_err_tread, Delta_tread/2, max_err_tread <= Delta_tread/2*(1+1e-9));
 
-    % One standalone error figure per n (both types + respective +-Delta/2 bounds)
+    % One standalone error figure per n 
     figure('Name', ['Quantization Error (n=', num2str(n), ')']);
     h1 = plot(t, err_rise,  'r',   'LineWidth', 1.2); hold on;
     h2 = plot(t, err_tread, 'b--', 'LineWidth', 1.2);
@@ -88,7 +86,7 @@ for i = 1:length(n_values)
     SQNR_tread(i) = 10 * log10(Psig / mean(err_tread.^2));
 end
 
-%% Item 4(c): SQNR vs n (Simulation vs Theoretical Expression)
+%  SQNR vs n (Simulation vs Theoretical Expression)
 n_plot   = 3 : 0.1 : 8;
 const_dB = 10 * log10(12 * Psig / R^2);                       % = -0.36 dB
 theo_SQNR_rise  = 20*log10(2) .* n_plot + const_dB;           % 6.02*n - 0.36
@@ -117,7 +115,7 @@ grid on;
 fname = regexprep(regexprep(ttl, '[^A-Za-z0-9]+', '_'), '^_|_$', '');
 print(fullfile(fig_dir, [fname '.png']), '-dpng', '-r200');
 
-%% Item 4(d): Minimum Bits Required for SQNR >= 40 dB
+%  Minimum Bits Required for SQNR >= 40 dB
 fprintf('\n Minimum Bits for 40 dB \n');
 n_target = ceil((40 - const_dB) / (20 * log10(2)));           % ceil(6.70) = 7 bits
 fprintf('Theoretical minimum: n = %d bits (exact = %.2f)\n', ...
@@ -147,10 +145,10 @@ for n_test = [n_target, n_target + 1]
             n_test, sqnr_r, sqnr_t);
 end
 
-%% Item 5: PCM Encoder, Decoder, Verification & Bandwidth Analysis
+% PCM Encoder, Decoder, Verification & Bandwidth Analysis
 Ns    = length(m);
-n_pcm = n_target;                                             % 7 bits from Item 4(d)
-L_pcm = 2^n_pcm;                                              % 128 levels
+n_pcm = n_target;                                            
+L_pcm = 2^n_pcm;                                             
 
 % Quantize m at n_pcm = 7 bits (Mid-Tread: SQNR = 41.77 dB >= 40 dB)
 Delta_pcm = R / (L_pcm - 1);
@@ -160,7 +158,7 @@ tread_pcm(tread_pcm > kmin_pcm + L_pcm - 1) = kmin_pcm + L_pcm - 1;
 tread_pcm(tread_pcm < kmin_pcm)             = kmin_pcm;
 
 mq_pcm  = tread_pcm * Delta_pcm;
-idx_pcm = tread_pcm - kmin_pcm;                               % {0, 1, ..., 127}
+idx_pcm = tread_pcm - kmin_pcm;                             
 
 % Natural Binary PCM Encoder (MSB first)
 codewords = zeros(Ns, n_pcm);
@@ -232,11 +230,11 @@ print(fullfile(fig_dir, [fname '.png']), '-dpng', '-r200');
 % Bit Rate and Minimum Transmission Bandwidth
 W          = 50;                                              % Message bandwidth (Hz)
 BW_pcm_min = Rb / 2;                                          % Minimum Nyquist PCM BW (Hz)
-BW_ratio   = BW_pcm_min / W;                                  % Expansion factor (28x W)
+BW_ratio   = BW_pcm_min / W;                                
 
 fs_nyq     = 2 * W;                                           % Exact Nyquist rate (100 Hz)
 Rb_nyq     = n_pcm * fs_nyq;
-BW_nyq_min = Rb_nyq / 2;                                      % = n_pcm * W (350 Hz)
+BW_nyq_min = Rb_nyq / 2;                                      
 
 fprintf('\n Bit Rate & Bandwidth Summary \n');
 fprintf('Original message bandwidth W             = %d Hz\n', W);
