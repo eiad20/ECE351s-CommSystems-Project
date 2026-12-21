@@ -1,6 +1,4 @@
-% Digital Part B, Item 1: Line Coding (Polar NRZ vs. Bipolar AMI)
-% Generates time-domain waveforms (64 bits) and averaged PSD (16,384 bits)
-% and saves figures to digB_1_figures/.
+% Digital Part B, Item 1
 
 clear; clc; close all;
 rand("state", 42);
@@ -10,20 +8,20 @@ if ~exist(out_dir, "dir")
   mkdir(out_dir);
 endif
 
-%% Simulation Parameters
-Tb  = 1;            % Bit duration (s), normalized so Rb = 1 bit/s
-A   = 1;            % Pulse amplitude (V)
-sps = 100;          % Samples per bit (fs = 100 Hz)
+
+Tb  = 1;
+A   = 1;
+sps = 100;   % Samples per bit
 dt  = Tb / sps;
 
-%% 1. Time-Domain Waveforms (64 random bits, first 16 bits displayed)
+%% Time-Domain Waveforms
 N_bits_td = 64;
 bits_td   = randi([0, 1], 1, N_bits_td);
 
-% Polar NRZ: bit 1 -> +A, bit 0 -> -A over full bit period Tb
+% Polar NRZ
 p_nrz_td = reshape(repmat((2 * bits_td - 1) * A, sps, 1), 1, []);
 
-% Bipolar AMI (50% RZ): bit 1 -> alternating +/-A for Tb/2 then 0; bit 0 -> 0
+% AMI
 ami_levels = zeros(1, N_bits_td);
 ones_idx   = find(bits_td == 1);
 ami_levels(ones_idx) = A * (-1).^(0:length(ones_idx) - 1);
@@ -68,9 +66,9 @@ grid on;
 
 print(fullfile(out_dir, "time_domain_waveform.png"), "-dpng", "-r200");
 
-%% 2. Power Spectral Density (16,384 bits = 256 blocks x 64 bits)
+%% Power Spectral Density
 N_blk = 64;
-K_blk = 256;                        % Total bits = 256 * 64 = 16,384
+K_blk = 256;
 N_fft = N_blk * sps;
 df    = 1 / (N_blk * Tb);
 f     = (-N_fft/2 : N_fft/2 - 1) * df;
@@ -81,16 +79,16 @@ P_ami_acc = zeros(1, N_fft);
 for k = 1:K_blk
   b = randi([0, 1], 1, N_blk);
 
-  % Polar NRZ block
+  % Polar NRZ
   x_nrz = reshape(repmat((2 * b - 1) * A, sps, 1), 1, []);
 
-  % AMI block
+  % AMI
   lvls = zeros(1, N_blk);
   idx1 = find(b == 1);
   lvls(idx1) = A * (-1).^(0:length(idx1) - 1);
   x_ami = reshape([repmat(lvls, half_sps, 1); zeros(half_sps, N_blk)], 1, []);
 
-  % Periodogram accumulation: S(f) = (dt / N_fft) * |FFT(x)|^2
+
   P_nrz_acc += (dt / N_fft) * abs(fftshift(fft(x_nrz))).^2;
   P_ami_acc += (dt / N_fft) * abs(fftshift(fft(x_ami))).^2;
 endfor
