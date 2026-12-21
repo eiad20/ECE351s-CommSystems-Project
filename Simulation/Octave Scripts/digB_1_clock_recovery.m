@@ -1,7 +1,3 @@
-% Digital Part B, Item 1(d): Clock Recovery Comparison
-% Compares Polar NRZ and Bipolar AMI for 10101010, 11111111, and 00000000
-% and saves the figure to digB_1_figures/CLK_Recovery_Patterns.png.
-
 clear; clc; close all;
 
 out_dir = "digB_1_figures";

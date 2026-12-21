@@ -1,7 +1,3 @@
-% Digital Part B, Item 1: Line Coding (Polar NRZ vs. Bipolar AMI)
-% Generates time-domain waveforms (64 bits) and averaged PSD (16,384 bits)
-% and saves figures to digB_1_figures/.
-
 clear; clc; close all;
 rand("state", 42);
 

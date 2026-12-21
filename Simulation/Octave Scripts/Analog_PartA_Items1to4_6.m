@@ -1,15 +1,3 @@
-% =====================================================================
-% ECE 351s - Simulation Project - Analog Part A: Items 1, 2, 3, 4 and 6
-%   Item 1 : plot m(t), expected spectrum
-%   Item 2 : analytical Fourier transform
-%   Item 3 : numerical Fourier transform vs analytical (one graph)
-%   Item 4 : 1% bandwidth of m(t)
-%   Item 6 : LSB SSB (sideband filtering + phasing), comparison,
-%            bandwidth, coherent demodulation
-% No built-in modulation / Hilbert / filter functions are used:
-% only fft, ifft, fftshift, ifftshift, sin, cos, sign, abs, real.
-% Set makeFigs = 0 to run the numbers without plotting.
-% =====================================================================
 clear; close all; clc;
 makeFigs = 1;
 outDir1 = 'Analog_PA_I1to4_Figs/';  outDir6 = 'Analog_PA_I6_Figs/';
@@ -18,7 +6,7 @@ if makeFigs
   if ~exist(outDir6, 'dir'), mkdir(outDir6); end
 end
 
-%% ---------------- Parameters ----------------
+%% Parameters
 fs = 4000;  Ts = 1/fs;          % sampling frequency  (>> 2*(fc+B))
 T  = 5;     fm = 20;            % message duration and tone frequency
 fc = 200;                       % carrier frequency (Item 6)
@@ -26,13 +14,12 @@ t  = 0:Ts:T;                    % 20001 points, both end points included
 N  = length(t);
 sincf = @(x) sin(pi*x + (x==0)*1e-30) ./ (pi*x + (x==0)*1e-30);   % own sinc
 
-%% ---------------- Item 1 : message ----------------
+%% Item 1: Message
 m = cos(2*pi*fm*t);
 m(1) = 0.5*m(1);  m(end) = 0.5*m(end);          % value 1/2 at the two jumps (t = 0 and 5)
 
-%% ---------------- Item 3 : numerical Fourier transform ----------------
-% Zero padding to 2^20 points gives df = fs/2^20 = 0.0038 Hz (the natural
-% resolution 1/T = 0.2 Hz places every DFT bin on a zero of the sinc).
+%% Item 3: Numerical Fourier Transform
+% Zero padding to 2^20 gives df = fs/2^20 = 0.0038 Hz (avoids sampling only at sinc zeros)
 Nfft = 2^20;
 f  = (-Nfft/2 : Nfft/2-1) * (fs/Nfft);
 M  = Ts * fftshift(fft(m, Nfft));            % M(f) ~ integral of m(t)e^{-j2 pi f t}
@@ -42,14 +29,14 @@ err_FT = max(abs(abs(M) - abs(Ma)));  err_cplx = max(abs(M - Ma));
 % naive DFT (no zero padding) for the resolution study
 Mc = Ts * fftshift(fft(m(1:end-1)));  fcoarse = (-(N-1)/2 : (N-1)/2-1) * (fs/(N-1));
 
-%% ---------------- Item 4 : 1% bandwidth ----------------
+%% Item 4: 1% Bandwidth
 absM = abs(M);  pos = (f >= 0);
 Bm = f( find(pos & (absM >= 0.01*max(absM)), 1, 'last') );   % highest f with |M|>=1%
 fprintf('Item 3: complex max error = %.2e\n', err_cplx);
 fprintf('Item 3: max |M|-|Ma| = %.2e   peak |M| = %.4f (theory %.4f)\n', err_FT, max(absM), T/2);
 fprintf('Item 4: B_m (1%% criterion) = %.2f Hz\n', Bm);
 
-%% ---------------- Item 6 : LSB SSB ----------------
+%% Item 6: LSB SSB
 c = cos(2*pi*fc*t);   sn = sin(2*pi*fc*t);
 Nf = 2^17;                                    % padded length for filtering
 ff = (-Nf/2 : Nf/2-1) * (fs/Nf);
@@ -101,8 +88,7 @@ fprintf('Item 6c: rms err (phasing)=%.4f  (filter)=%.4f  | interior max err=%.4f
 fprintf('         interior rms err (phasing)=%.4f  (filter)=%.4f\n', rms(m_rec_ph(in)-m(in)), rms(m_rec_fl(in)-m(in)));
 
 if ~makeFigs, return; end
-%% ---------------- Figures ----------------
-% (the figures used in the report were drawn with the same data)
+%% Figures
 figure(1); clf;
 subplot(2,1,1); plot(t, m, 'b'); grid on; xlabel('Time (s)'); ylabel('m(t)');
 title('Item 1: message m(t), 0 < t < 5 s'); axis([-0.5 5.5 -1.3 1.3]);

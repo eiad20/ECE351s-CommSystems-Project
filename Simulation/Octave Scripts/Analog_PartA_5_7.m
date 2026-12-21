@@ -1,13 +1,6 @@
-% =========================================================================
-% ECE 351s - Fundamentals of Communication Systems (Fall 2026)
-% Simulation Project: Analog Part A - Items 5 & 7
-% Author: Student Contribution (Analog Part A Items 5 & 7)
-% =========================================================================
 clear all; close all; clc;
 
-%% -------------------------------------------------------------------------
-% GLOBAL PARAMETERS & MESSAGE SIGNAL GENERATION
-% -------------------------------------------------------------------------
+%% Global Parameters & Message Signal
 fm = 20;               % Message frequency (Hz)
 fc = 200;              % Carrier frequency (Hz)
 T_total = 5;           % Signal duration (seconds)
@@ -22,9 +15,7 @@ m_t = cos(2 * pi * fm * t);
 % Frequency vector for FFT plotting (in Hz, centered at 0 Hz)
 f = linspace(-fs/2, fs/2, N);
 
-%% =========================================================================
-% ITEM 5: DOUBLE SIDEBAND - SUPPRESSED CARRIER (DSB-SC) MODULATION
-% =========================================================================
+%% Item 5: DSB-SC Modulation
 fprintf('--- Running Item 5: DSB-SC Modulation & Coherent Detection ---\n');
 
 % Item 5.a: DSB-SC Modulation
@@ -59,9 +50,7 @@ title('Item 5(a): Magnitude Spectrum |S_{DSB}(f)|');
 xlabel('Frequency (Hz)'); ylabel('Magnitude');
 grid on; xlim([-300 300]);
 
-% -------------------------------------------------------------------------
 % Item 5.b: Coherent Demodulation (Ideal Phase: phi = 0)
-% -------------------------------------------------------------------------
 % Multiply received signal by local oscillator 2*cos(w_c*t)
 v_mult_ideal = s_dsbsc .* (2 * cos(2 * pi * fc * t));
 
@@ -78,9 +67,7 @@ xlabel('Time (s)'); ylabel('Amplitude (V)');
 legend('Original Message m(t)', 'Recovered Message m_{rec}(t)');
 grid on; xlim([0 0.25]);
 
-% -------------------------------------------------------------------------
 % Item 5.c: Phase Error Analysis (phi = 30 deg, 60 deg, 90 deg)
-% -------------------------------------------------------------------------
 phases_deg = [30, 60, 90];
 m_rec_phase = zeros(length(phases_deg), N);
 
@@ -102,14 +89,10 @@ xlabel('Time (s)'); ylabel('Amplitude (V)');
 legend('Original m(t)', '\phi = 30^\circ', '\phi = 60^\circ', '\phi = 90^\circ (Quadrature Null)');
 grid on; xlim([0 0.25]);
 
-%% =========================================================================
-% ITEM 7: CONVENTIONAL AMPLITUDE MODULATION (AM) & ENVELOPE DETECTOR
-% =========================================================================
+%% Item 7: Conventional AM & Envelope Detector
 fprintf('\n--- Running Item 7: Conventional AM & Envelope Detector ---\n');
 
-% -------------------------------------------------------------------------
 % Item 7.a & 7.b: Normal Modulation (ka = 0.4, mu = 0.4)
-% -------------------------------------------------------------------------
 ka1 = 0.4;
 s_am1 = (1 + ka1 * m_t) .* cos(2 * pi * fc * t);
 
@@ -154,9 +137,7 @@ xlabel('Time (s)'); ylabel('Amplitude (V)');
 legend('AM Wave s_{AM}(t)', 'Envelope Detector Output', 'True Envelope (1 + k_a m(t))');
 grid on; xlim([0 0.25]);
 
-% -------------------------------------------------------------------------
 % RC Relaxation Time Comparison (Too Small, Suitable, Too Large)
-% -------------------------------------------------------------------------
 RC_small = 0.001;  % RC << 1/fc (Excessive ripple)
 RC_large = 0.100;  % RC > sqrt(1-mu^2)/(2*pi*fm*mu) (Diagonal clipping)
 
@@ -184,9 +165,7 @@ legend('AM Signal', 'Too Small RC (0.001 s - High Ripple)', ...
     'Optimal RC (0.015 s - Good Tracking)', 'Too Large RC (0.100 s - Diagonal Clipping)');
 grid on; xlim([0 0.25]);
 
-% -------------------------------------------------------------------------
 % Item 7.c: Over-Modulation (ka = 1.5, mu = 1.5)
-% -------------------------------------------------------------------------
 ka2 = 1.5;
 s_am2 = (1 + ka2 * m_t) .* cos(2 * pi * fc * t);
 
