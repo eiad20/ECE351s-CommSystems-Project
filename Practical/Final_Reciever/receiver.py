@@ -1,3 +1,7 @@
+import argparse
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
@@ -9,9 +13,78 @@ from receiver_plots import (
     plot_stage5_decoding,
 )
 
+
+def record_live_wav(out_path: Path, duration_sec: int, fs: int = 44100) -> Path:
+    if shutil.which("arecord") is None:
+        raise RuntimeError("'arecord' not found. Install alsa-utils or use file mode.")
+
+    print(f"\nRecording {duration_sec} s at {fs} Hz (16-bit PCM mono) -> {out_path}")
+    print("Start/let the ESP32 transmit now (Ctrl+C to abort)...")
+    subprocess.run(
+        [
+            "arecord",
+            "-f", "S16_LE",
+            "-r", str(fs),
+            "-c", "1",
+            "-d", str(duration_sec),
+            str(out_path),
+        ],
+        check=True,
+    )
+    print(f"Saved recording to {out_path}\n")
+    return out_path
+
+
+def select_audio_source() -> Path:
+    parser = argparse.ArgumentParser(description="Acoustic FSK Receiver (live arecord or .wav file)")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--live", action="store_true", help="Record live from microphone via arecord")
+    group.add_argument("--file", type=str, help="Path to an existing 16-bit PCM .wav file")
+    parser.add_argument("-d", "--duration", type=int, default=15, help="Live recording duration in seconds (default: 15)")
+    parser.add_argument("-o", "--output", type=str, default="live_recording.wav", help="Output path for live recording (default: live_recording.wav)")
+    args = parser.parse_args()
+
+    if args.live:
+        return record_live_wav(Path(args.output), args.duration)
+
+    if args.file:
+        wav_path = Path(args.file)
+        if not wav_path.is_file():
+            sys.exit(f"Error: WAV file not found: {wav_path}")
+        return wav_path
+
+    # Interactive terminal menu when no flags are provided
+    print("=== Acoustic FSK Receiver ===")
+    print("  [1] Live microphone recording (via arecord)")
+    print("  [2] Load existing .wav file")
+    choice = input("Choose option [1/2]: ").strip()
+
+    if choice == "1":
+        dur_in = input(f"Recording duration in seconds [{args.duration}]: ").strip()
+        duration = int(dur_in) if dur_in else args.duration
+        out_in = input(f"Save recording as [{args.output}]: ").strip()
+        out_path = Path(out_in) if out_in else Path(args.output)
+        input("Press Enter to start recording...")
+        return record_live_wav(out_path, duration)
+
+    if choice == "2":
+        wavs = sorted(Path(".").glob("*.wav"))
+        if wavs:
+            print("WAV files in current folder:", ", ".join(w.name for w in wavs))
+        default_wav = "3m_no_noise.wav"
+        file_in = input(f"Enter .wav file path [{default_wav}]: ").strip().strip("'\"")
+        wav_path = Path(file_in) if file_in else Path(default_wav)
+        if not wav_path.is_file():
+            sys.exit(f"Error: WAV file not found: {wav_path}")
+        return wav_path
+
+    sys.exit("Invalid choice. Please run again and select 1 or 2.")
+
+
 # Pre-Conditioning (Mono, DC Removal, Normalize)
 
-fs, raw_audio = wavfile.read("3m_no_noise.wav")
+wav_path = select_audio_source()
+fs, raw_audio = wavfile.read(wav_path)
 
 print(f"Sampling Rate (fs): {fs} Hz")
 print(f"Sample Data Type: {raw_audio.dtype}")
