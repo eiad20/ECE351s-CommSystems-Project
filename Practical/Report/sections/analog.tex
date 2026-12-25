@@ -1,134 +1,291 @@
-\subsection{Design Overview}
+\subsection{Design Overview and System Architecture}
 
-An ESP32 generates a 0--3.3\,V square carrier ($f_c=1$\,MHz in simulation, inside the 0.6--1.6\,MHz band). A 2N7000 MOSFET chops a node whose voltage follows the audio. A diode--RC detector recovers the message, and an LM386 drives a speaker.
-
-\begin{figure}[H]
-    \centering
-    \amfig[0.93\linewidth]{sch}
-    \caption{Transmitter, envelope detector and audio amplifier (Proteus).}
-\end{figure}
-
-\noindent\textbf{How it makes AM.} With the MOSFET off, the drain node is set by the 5\,V supply through $R_2$, the divider $R_4$ and the audio coupled through $C_2,R_3$. With it on, the node is pulled to nearly 0\,V. Hence
-\[
-v_{\text{out}}(t)\approx A\big[1+\mu\,m(t)\big]\,s(t),\qquad s(t)=\tfrac{1}{2}+\tfrac{2}{\pi}\Big(\cos\omega_c t-\tfrac{1}{3}\cos3\omega_c t+\tfrac{1}{5}\cos5\omega_c t-\dots\Big),
-\]
-which is a carrier multiplied by (DC + message). The radio's tuned circuit keeps only the term near $f_c$, a normal AM wave, so a square carrier is received. The transmitter also sends AM copies around 3, 5,\,\dots\,MHz (about $1/3$, $1/5$ of the fundamental) and a baseband term $\frac{1}{2}A\big[1+\mu\,m(t)\big]$.
+\noindent\textbf{System overview.} Our AM transmitter uses an ESP32 DevKit to generate a $0\text{--}3.3$\,V square-wave RF carrier at $f_c = 1.000$\,MHz (inside the $600\text{ kHz}\text{--}1.6\text{ MHz}$ medium-wave band). A 2N7000 N-channel MOSFET chops a DC-biased node whose voltage tracks the AC-coupled audio input, producing a conventional AM signal at the drain node (\texttt{OUT}). At the receiver test bench, a Schottky diode and $RC$ low-pass network form an envelope detector (\texttt{ENV}), followed by a DC-blocking capacitor (\texttt{AUDIO}) and an LM386 audio power amplifier driving an $8\,\Omega$ speaker (Figure~\ref{fig:am_sch}).
 
 \medskip
-\noindent\textbf{Component choices.} $R_1=4.7$\,k$\Omega$ limits the GPIO current (it also slows the gate edges). $R_2=8.2$\,k$\Omega$ and $R_4=5.1$\,k$\Omega$ set the unmodulated level. $R_3=1$\,k$\Omega$ and $C_2=47\,\mu$F couple the audio without DC. $D_2$ (1N60P Schottky) has a low forward drop and switches fast enough for 1\,MHz.
+\noindent\textbf{Signal generation.} The ESP32 produces the $50\%$-duty carrier with its hardware PWM (\texttt{GPIO 27}, tunable from $600$\,kHz to $1.6$\,MHz in $50$\,kHz steps to find a quiet spot on the dial). On the breadboard, the $1$\,kHz test tone came from an online tone generator.
 
 \begin{figure}[H]
     \centering
-    \amfig[0.74\linewidth]{carrier}
-    \caption{Carrier from the ESP32 (simulation): 3.3\,V, period 1\,$\mu$s.}
+    \vspace{-4pt}
+    \amfig[0.95\linewidth]{sch}
+    \vspace{-4pt}
+    \caption{Complete AM transmitter, Schottky envelope detector, and LM386 audio amplifier schematic (Proteus). All component values match the physical breadboard except $D_2$ (1N60P on breadboard; 1N5711W Schottky equivalent in Proteus).}
+    \label{fig:am_sch}
 \end{figure}
 
-\newpage
-\subsection{Part A: AM Waveforms and Modulation Index}
-
-$E_{\max}$ and $E_{\min}$ are the largest and smallest values of the upper envelope, $\mu=(E_{\max}-E_{\min})/(E_{\max}+E_{\min})$, with $E_{\min}<0$ when the envelope crosses zero. The tone is 1\,kHz and the values below are tone amplitudes (V peak). The names under, critical and over are the settings as we chose them.
-
-\ampair{under}{Tone 0.8\,V: under-modulation. $E_{\max}=1.58$, $E_{\min}=0.55$\,V.}{crit}{Tone 1.8\,V (``critical''): $E_{\max}=2.23$, $E_{\min}\approx-0.22$\,V.}
-\ampair{over}{Tone 3\,V: over-modulation. $E_{\max}=3.00$\,V; negative part clipped at $-0.6$\,V.}{nocar}{Carrier removed (tone on): OUT (green) and detector output (red).}
-
-\noindent\textbf{Observations.} Raising the audio raises $\mu$. At 0.8\,V the envelope is a copy of the tone. At 1.8\,V the output already goes below zero and the detector output is flat for part of each cycle, so this setting is slightly \emph{past} critical ($\mu\approx1.2$); by interpolation, $\mu=1$ falls near 1.5--1.6\,V in the same time window. At 3\,V a large part of every cycle is lost.
-
-\medskip
-\noindent\textbf{Removing the carrier.} The output becomes a plain 1\,kHz sine on a DC level and the detector passes it, one diode drop lower. There is no component near 1\,MHz, so a radio tuned there has nothing to receive. This shows that the carrier switching is what moves the message to RF. The detector output does not vanish because this modulator leaves the audio directly on its output node.
-
-\medskip
-\noindent\textbf{Hardware.} The circuit was built on a breadboard and measured with a Digilent Analog Discovery 2 (WaveForms).
-
-\begin{figure}[H]
-    \centering
-    \begin{minipage}[t]{0.47\linewidth}\amfig{board.jpg}\caption{Breadboard circuit with the ESP32.}\end{minipage}\hfill
-    \begin{minipage}[t]{0.51\linewidth}\amfig{hw_am.jpg}\caption{Measured AM wave, 200\,mV/div, 294\,$\mu$s/div.}\end{minipage}
-\end{figure}
-
-From the outer (min/max) trace of the measured wave, $E_{\max}\approx1.35$\,V and $E_{\min}\approx0.54$\,V, so $\mu\approx0.43$; a second capture (500\,mV/div) gives $\mu\approx0.42$. These are read from screen photographs (about $\pm0.05$\,V). The solid inner trace reads lower at the troughs and would give $\mu\approx0.6$, because the scope takes only about 2.7 samples per carrier period.
-
-\subsection{Part B: Envelope Detector}
-
-The detector must satisfy $1/f_c\ll RC\ll 1/f_m$ and $RC\le\sqrt{1-\mu^2}/(2\pi f_m\mu)$. We chose $R_5=10$\,k$\Omega$, $C_1=4.7$\,nF:
-\[
-1\,\mu\text{s}\ll RC=47\,\mu\text{s}\ll1000\,\mu\text{s},\qquad RC_{\max}(\mu=0.48)=291\,\mu\text{s},
-\]
-so both hold. The condition allows $\mu$ up to about 0.96 with this $RC$. The volume potentiometer behind $C_3=100$\,nF loads the detector slightly (AC load below 10\,k$\Omega$).
-
-\ampair{under}{Suitable, $RC=47\,\mu$s: small ripple, envelope followed.}{small}{$RC$ too small (about 1\,$\mu$s): large ripple (thick red band).}
-\ampair{small_a}{$RC$ too small: DC-blocked output (green) and tone (red).}{large}{$RC$ too large (about 1\,ms): diagonal clipping.}
-
-\begin{figure}[H]
-    \centering
-    \begin{minipage}[c]{0.49\linewidth}\amfig{large_a}\caption{$RC$ too large: output (green) is reduced, lags the tone (red) and is distorted.}\end{minipage}\hfill
-    \begin{minipage}[c]{0.47\linewidth}
-        \textbf{Too small:} the capacitor discharges noticeably between carrier peaks, leaving ripple at $f_c$.\par\medskip
-        \textbf{Too large:} on the falling side of the envelope the capacitor discharges more slowly than the envelope falls, so the diode stays off and the output is a straight-looking exponential. The recovered swing falls to about 0.44\,V peak-to-peak.\par\medskip
-        The two extreme $RC$ values are estimated from the plotted waveforms.
-    \end{minipage}
-\end{figure}
-
-\noindent\textbf{Recovered tone.} In simulation at 0.8\,V the detector swings from 0.27 to 1.22\,V, an amplitude of 0.475\,V at 1\,kHz. The input envelope amplitude $\mu A_c=(E_{\max}-E_{\min})/2$ is 0.515\,V, so the detector keeps 92\,\% of it. The DC offset is removed by $C_3$, and the diode drop is about 0.35\,V.
-
-\begin{figure}[H]
-    \centering
-    \amfig[0.82\linewidth]{hw_demod.jpg}
-    \caption{Hardware overlay: input sine (yellow, CH1, 480\,mV/div) and demodulated output (blue, CH2, 500\,mV/div), 620\,$\mu$s/div.}
-\end{figure}
-
-The measured output has the same frequency as the input (about 1.05\,kHz), about 1.1\,V peak-to-peak against 1.14\,V at the input (ratio $\approx0.96$), and only a very small delay.
-
-\ampair{crit_a}{Tone 1.8\,V: tone (red) and recovered audio (green), flat bottoms.}{over_a}{Tone 3\,V: strong flattening of the recovered audio.}
-
-\subsection{Part C: Measurements Against Theory}
-
-$\eta=\mu^2/(2+\mu^2)$. For the circuit theory, an ideal switch (50\,\% duty) gives an open-switch voltage of $0.463+0.759(V_{C2}+m)$. In steady state $V_{C2}=0.373$\,V, so $E=0.745+0.759\,m(t)$ and $\mu\approx1.02A$ for tone amplitude $A$.
+\noindent\textbf{How switching produces AM.} When $Q_1$ (2N7000) is OFF, the drain node (\texttt{OUT}) sits at the superposition of the $5$\,V bias divider ($R_2, R_4$) and the AC-coupled message $m(t)$ arriving through $C_2, R_3$. When $Q_1$ turns ON, the drain is pulled nearly to $0$\,V. The output waveform is therefore the baseband envelope multiplied by a $50\%$-duty unipolar square wave $s(t)$:
+\begin{equation}
+v_{\text{out}}(t) \approx A\big[1 + \mu\,m(t)\big]\,s(t), \qquad
+s(t) = \frac{1}{2} + \frac{2}{\pi}\left(\cos\omega_c t - \frac{1}{3}\cos 3\omega_c t + \frac{1}{5}\cos 5\omega_c t - \cdots\right).
+\end{equation}
+Expanding the product shows three distinct spectral regions: (i) a baseband term $\frac{1}{2}A[1+\mu m(t)]$, (ii) a standard AM signal centered at the fundamental carrier $f_c = 1$\,MHz with sidebands at $f_c \pm f_m$, and (iii) weaker AM copies centered at the odd harmonics $3f_c = 3$\,MHz, $5f_c = 5$\,MHz, $7f_c = 7$\,MHz, \dots\ scaled by $1/3, 1/5, 1/7, \dots$ Because an AM radio's RF/IF tuned circuits select only a narrow band around $f_c = 1$\,MHz, the baseband component and higher odd harmonics are rejected, so the radio receives a clean sinusoidal AM wave even though the transmitter switches a square carrier.
 
 \begin{table}[H]
     \centering\small
-    \caption{Measured vs.\ ideal steady-state modulation index $\mu$ and efficiency $\eta$.}
-    \begin{tabular}{lcccc}
+    \caption{Component values and engineering justification for the AM transmitter and receiver stages.}
+    \label{tab:am_components}
+    \begin{tabularx}{\linewidth}{@{} l l X @{}}
         \toprule
-        \textbf{Setting} & \textbf{$\mu$ measured} & \textbf{$\eta$ from measured $\mu$} & \textbf{$\mu$ ideal, steady state} & \textbf{$\eta$ ideal} \\
+        \textbf{Stage / Part} & \textbf{Value} & \textbf{Engineering Justification} \\
         \midrule
-        Sim., 0.8\,V & 0.48 & 10.5\,\% & 0.81 & 25\,\% \\
-        Sim., 1.8\,V & 1.22 & 43\,\% & 1.83 & 63\,\% \\
-        Sim., 3\,V & $\approx2$ & $\approx67\,\%$ & 3.05 & 82\,\% \\
-        Hardware & 0.42--0.43 & 8--8.5\,\% & tone level not recorded & -- \\
-        \bottomrule
-    \end{tabular}
-\end{table}
-
-At 3\,V the value comes from the fraction of the cycle below zero, because the trough is clipped; $\eta$ there is only the formula value, and an envelope detector cannot use it.
-
-\medskip
-\noindent\textbf{Why simulation and ideal theory differ.} The simulation was captured at 40--45\,ms, while $C_2=47\,\mu$F is still charging towards its final voltage (the envelope peaks are still slowly falling). The DC level $B$ is therefore higher than its final value, which makes $\mu$ smaller. The real switch also has finite gate rise and fall times. So the measured $\mu$ values apply to this time window, and a longer run or a smaller $C_2$ (for example 1\,$\mu$F) is needed to compare with steady state.
-
-\begin{figure}[H]
-    \centering
-    \amfig[0.86\linewidth]{fft}
-    \caption{Simulated spectrum around 1\,MHz: carrier $\approx0.87$\,V, side lines $\approx0.16$\,V at 999 and 1001\,kHz.}
-\end{figure}
-
-\noindent\textbf{Spectrum.} A tone gives a carrier $A_c$ at $f_c$ and two lines of $\mu A_c/2$ at $f_c\pm1$\,kHz, so the bandwidth is $2f_m=2$\,kHz. The measured lines give $\mu=2(0.16)/0.87=0.37$, so $\mu A_c/2=0.16$\,V and $\eta=2(0.16)^2/(0.87^2+2(0.16)^2)=6.3\,\%$, matching $\mu^2/(2+\mu^2)=6.4\,\%$. This $\mu$ is lower than the 0.48 read at 40--45\,ms, consistent with the DC level drifting with time (the analysis window differs).
-
-\subsection{Radio Reception}
-
-\begin{table}[H]
-    \centering\small
-    \caption{Over-the-air AM radio reception test summary.}
-    \begin{tabularx}{\linewidth}{@{} l X @{}}
-        \toprule
-        \textbf{Parameter} & \textbf{Observed Result} \\
-        \midrule
-        Carrier frequency & 1\,MHz; the radio picked it up from about 900\,kHz to 1\,MHz on its dial. \\
-        Antenna & 1\,m wire loop: one end on the transmitter output (OUT), the other end left floating. \\
-        Reception range & About 1 to 40\,cm. \\
-        Audio test (podcast) & Heard loudly, with noise. \\
+        $Q_1$ (Modulator) & 2N7000 & Fast small-signal N-MOSFET; switches cleanly at $1$\,MHz with low gate charge. \\
+        $R_1$ (Gate resistor) & $4.7\text{ k}\Omega$ & Limits ESP32 GPIO peak current when charging $Q_1$'s gate capacitance (at the cost of slightly slower gate edges). \\
+        $R_2, R_4$ (Bias divider) & $8.2\text{ k}\Omega,\,5.1\text{ k}\Omega$ & Sets the unmodulated DC carrier pedestal at \texttt{OUT} from the $5$\,V supply. \\
+        $C_2, R_3$ (Audio coupling) & $47\,\mu\text{F},\,1\text{ k}\Omega$ & Blocks DC from the audio source while injecting $m(t)$ into the drain node ($f_{-3\text{dB}} \approx 3.4$\,Hz). \\
+        $D_2$ (Detector diode) & 1N60P (HW) / 1N5711W (Sim.) & Low forward drop ($\approx 0.35$\,V) and fast RF switching at $1$\,MHz; 1N5711W was used in Proteus because no 1N60P library model was available. \\
+        $C_1, R_5$ (Envelope $RC$) & $4.7\text{ nF},\,10\text{ k}\Omega$ & Gives $RC = 47\,\mu\text{s}$, well between $1/f_c = 1\,\mu\text{s}$ and $1/f_m = 1000\,\mu\text{s}$ without diagonal clipping. \\
+        $C_3, RV_1$ (DC block / vol.) & $100\text{ nF},\,50\text{ k}\Omega$ & Removes the recovered DC carrier offset ($f_{-3\text{dB}} \approx 32$\,Hz) and adjusts gain into the LM386. \\
+        $U_1, R_6, C_4, C_5, LS_1$ & LM386, $1.2\text{ k}\Omega$, $10\,\mu\text{F}$, $220\,\mu\text{F}$, $8\,\Omega$ & Audio power amplifier; $R_6$ and $C_4$ between pins 1 and 8 set its gain to $50$. It buffers the high-impedance detector so the $8\,\Omega$ speaker does not load down $R_5$. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-\noindent\textbf{Discussion.} The test shows that the transmitter works over the air at short range. Reception over a span of dial settings, and not only at 1\,MHz, is likely due to the strong signal close to the radio, its limited selectivity and the accuracy of its dial. The noise may come from interference, the breadboard wiring and the weak radiation of a very short antenna (the wavelength at 1\,MHz is 300\,m).
+\subsection{Part A: AM Waveforms, Modulation Index, and Hardware Verification}
 
-Because one end of the loop is floating, little current flows around it, so it behaves mainly as a short wire with mostly electric coupling. A closed current path would give a stronger magnetic field for the radio's ferrite rod. In theory, rotating the radio changes the loudness, with a null when the rod is badly aligned with the field. Over-modulation is expected to sound harsh on loud passages, matching the flattened envelope above.
+\noindent\textbf{Modulation index measurement.} Using a $1$\,kHz sinusoidal message tone, the modulation index is measured from the maximum and minimum upper-envelope voltages $E_{\max}$ and $E_{\min}$:
+\begin{equation}
+\mu = \frac{E_{\max} - E_{\min}}{E_{\max} + E_{\min}},
+\end{equation}
+where $E_{\min} < 0$ indicates envelope zero-crossing (over-modulation). Figures~\ref{fig:am_under}--\ref{fig:am_over} show the Proteus AM output (\texttt{OUT}, green) overlaid with the envelope detector output (\texttt{ENV}, red) across three peak tone amplitudes ($0.8$\,V, $1.8$\,V, and $3.0$\,V) over a $5$\,ms window ($40\text{--}45$\,ms).
+
+\begin{figure}[H]
+    \centering
+    \vspace{-4pt}
+    \amfig[0.78\linewidth]{under}
+    \vspace{-4pt}
+    \caption{Under-modulation at $0.8$\,V peak $1$\,kHz tone ($0.1$\,V/div, $0.2$\,ms/div): \texttt{OUT} (green) has $E_{\max} = 1.58$\,V and $E_{\min} = 0.55$\,V ($\mu = 0.48$); \texttt{ENV} (red) tracks the sinusoidal envelope cleanly.}
+    \label{fig:am_under}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \vspace{-4pt}
+    \amfig[0.78\linewidth]{crit}
+    \vspace{-4pt}
+    \caption{Near-critical setting at $1.8$\,V peak $1$\,kHz tone ($0.2$\,V/div, $0.2$\,ms/div): $E_{\max} = 2.23$\,V and $E_{\min} \approx -0.18$\,V ($\mu \approx 1.18$, slightly past $\mu = 1$); the troughs dip below $0$\,V and \texttt{ENV} begins to flatten.}
+    \label{fig:am_crit}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \vspace{-4pt}
+    \amfig[0.78\linewidth]{over}
+    \vspace{-4pt}
+    \caption{Heavy over-modulation at $3.0$\,V peak $1$\,kHz tone ($0.2$\,V/div, $0.2$\,ms/div): $E_{\max} = 3.00$\,V while negative excursions clip at $-0.6$\,V through the 2N7000 body diode, destroying a large portion of each cycle.}
+    \label{fig:am_over}
+\end{figure}
+
+\noindent\textbf{Effect of increasing audio amplitude.} Raising the tone amplitude increases $\mu$ monotonically. At $0.8$\,V ($\mu = 0.48$), the upper envelope is an undistorted replica of the $1$\,kHz sine wave. At $1.8$\,V, the envelope already crosses $0$\,V ($E_{\min} \approx -0.18$\,V, $\mu \approx 1.18$), so true critical modulation ($\mu = 1$) occurs by interpolation near $1.5\text{--}1.6$\,V in this time window. At $3.0$\,V ($\mu \approx 1.9$), the envelope spends a large fraction of every period below zero; in this single-supply MOSFET modulator, negative drain voltages forward-bias the 2N7000 body diode and clamp at $-0.6$\,V, while the envelope detector output flattens near $0.1$\,V across the entire trough.
+
+\medskip
+\noindent\textbf{Removing the carrier (audio on).} Turning off the $1$\,MHz carrier while keeping the $1$\,kHz tone active leaves $Q_1$ continuously OFF (Figure~\ref{fig:am_nocar}). The \texttt{OUT} node simply carries the plain $1$\,kHz sine wave riding on its DC bias ($0.98\text{--}2.10$\,V), and the detector passes that baseband sine directly—shifted downward by one Schottky diode drop ($\approx 0.35$\,V, swinging $0.70\text{--}1.75$\,V). Crucially, there is no spectral component near $1$\,MHz, so an AM radio receives nothing. This proves that the MOSFET switching is what translates the message up to RF; the benchtop detector still shows the tone only because this simple chopping topology retains a baseband term on \texttt{OUT}.
+
+\begin{figure}[H]
+    \centering
+    \vspace{-4pt}
+    \amfig[0.78\linewidth]{nocar}
+    \vspace{-4pt}
+    \caption{Carrier removed with $1$\,kHz tone ON ($0.1$\,V/div, $0.2$\,ms/div): \texttt{OUT} (green, $0.98\text{--}2.10$\,V) is a plain baseband sine with no RF carrier; \texttt{ENV} (red, $0.70\text{--}1.75$\,V) follows it one diode drop lower.}
+    \label{fig:am_nocar}
+\end{figure}
+
+\noindent\textbf{Breadboard hardware and oscilloscope capture.} The complete circuit was assembled on a breadboard with the ESP32 and a physical 1N60P detector diode (Figure~\ref{fig:am_board}) and probed with a Digilent Analog Discovery~2 (WaveForms, Figure~\ref{fig:am_hw}). The capture ($200$\,mV/div, $294\,\mu\text{s}$/div) shows two envelopes. The solid trace gives $E_{\max} \approx 1.11$\,V and $E_{\min} \approx 0.24$\,V, so $\mu \approx 0.64$. The faint outer min/max band gives $1.35$\,V and $0.54$\,V, so $\mu \approx 0.43$. The two differ by a nearly constant $0.25\text{--}0.3$\,V, and the band also reaches about $-0.3$\,V, although $Q_1$ holds \texttt{OUT} near $0$\,V when ON. Under-sampling would scale peaks and troughs equally, so we attribute the offset to switching spikes and probe pickup and take $\mu \approx 0.64$ as the better estimate. The scope stored only $2.702$\,MS/s here ($\approx 2.7$ samples per carrier cycle), so individual carrier cycles are not resolved.
+
+We did not capture $\mu > 1$ on the breadboard. The model in Part C needs a peak tone of about $1$\,V for $\mu = 1$, while the tone we captured was only $\approx 0.57$\,V peak (Figure~\ref{fig:am_hw_demod}). The critical and over-modulated cases were therefore characterized in Proteus (Figures~\ref{fig:am_crit} and~\ref{fig:am_over}).
+
+\begin{figure}[H]
+    \centering
+    \vspace{-4pt}
+    \amfig[0.64\linewidth]{board.jpg}
+    \vspace{-4pt}
+    \caption{Physical breadboard implementation of the ESP32 AM transmitter, 2N7000 modulator, 1N60P envelope detector, and LM386 amplifier stage.}
+    \label{fig:am_board}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \vspace{-4pt}
+    \amfig[0.86\linewidth]{hw_am.jpg}
+    \vspace{-4pt}
+    \caption{Measured hardware AM waveform on Analog Discovery~2 ($200$\,mV/div, $294\,\mu\text{s}$/div, $f_s = 2.702$\,MHz): solid trace $E_{\max} \approx 1.11$\,V, $E_{\min} \approx 0.24$\,V ($\mu \approx 0.64$); the faint outer band includes switching spikes.}
+    \label{fig:am_hw}
+\end{figure}
+
+\subsection{Part B: Envelope Detector Design and $RC$ Time-Constant Analysis}
+
+\noindent\textbf{Choosing $R_5$ and $C_1$.} To track the $f_m = 1$\,kHz envelope while filtering out the $f_c = 1$\,MHz carrier, the detector time constant $RC = R_5 C_1$ must satisfy both the carrier-ripple/tracking inequality and the non-diagonal-clipping bound:
+\begin{equation}
+\frac{1}{f_c} \ll RC \ll \frac{1}{f_m}, \qquad
+RC \le RC_{\max} = \frac{\sqrt{1 - \mu^2}}{2\pi f_m \mu}.
+\end{equation}
+For $f_c = 1$\,MHz ($1/f_c = 1\,\mu\text{s}$), $f_m = 1$\,kHz ($1/f_m = 1000\,\mu\text{s}$), and $\mu = 0.48$, the upper bound is $RC_{\max} = 291\,\mu\text{s}$. Choosing $R_5 = 10\text{ k}\Omega$ and $C_1 = 4.7\text{ nF}$ yields $RC = 47\,\mu\text{s}$, which satisfies $1\,\mu\text{s} \ll 47\,\mu\text{s} \ll 1000\,\mu\text{s}$ and remains free of diagonal clipping up to $\mu \approx 0.96$. (The $50\text{ k}\Omega$ volume potentiometer behind $C_3 = 100\text{ nF}$ loads $R_5$ slightly at AC, reducing the effective AC load to $\approx 8.3\text{ k}\Omega$.)
+
+To demonstrate both failure modes, we kept $R_5 = 10\text{ k}\Omega$ fixed in Proteus and varied $C_1$ across three decades (the breadboard used only $C_1 = 4.7$\,nF), as summarized in Table~\ref{tab:rc_cases} and plotted in Figures~\ref{fig:am_under} and~\ref{fig:am_small}--\ref{fig:am_large_a}.
+
+\begin{table}[H]
+    \centering\small
+    \caption{Simulated envelope detector $RC$ sweep ($R_5 = 10\text{ k}\Omega$ fixed, $f_c = 1$\,MHz, $f_m = 1$\,kHz, $\mu = 0.48$).}
+    \label{tab:rc_cases}
+    \begin{tabularx}{\linewidth}{@{} l c c c X @{}}
+        \toprule
+        \textbf{Case} & \textbf{$C_1$} & \textbf{$RC = R_5 C_1$} & \textbf{Condition Check} & \textbf{Observed Detector Behavior} \\
+        \midrule
+        Too small & $100\text{ pF}$ & $1.0\,\mu\text{s}$ & $RC = 1/f_c$ (violates $1/f_c \ll RC$) & Severe $1$\,MHz carrier ripple on \texttt{ENV} and \texttt{AUDIO}. \\
+        Suitable & $4.7\text{ nF}$ & $47\,\mu\text{s}$ & $1\,\mu\text{s} \ll 47\,\mu\text{s} \le 291\,\mu\text{s}$ (valid) & Minimal ripple; envelope tracked with $92\%$ amplitude retention. \\
+        Too large & $100\text{ nF}$ & $1.0\text{ ms}$ & $RC = 1/f_m > 291\,\mu\text{s}$ (violated) & Diagonal clipping on falling slopes; swing drops to $0.44$\,Vpp with phase lag. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \vspace{-4pt}
+    \amfig[0.75\linewidth]{small}
+    \vspace{-4pt}
+    \caption{Simulation, $RC$ too small ($C_1 = 100$\,pF, $R_5 = 10\text{ k}\Omega$, $RC = 1\,\mu\text{s}$; $0.1$\,V/div, $0.2$\,ms/div): $C_1$ discharges significantly between consecutive $1$\,MHz carrier peaks, producing a thick red ripple band on \texttt{ENV}.}
+    \label{fig:am_small}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \vspace{-4pt}
+    \amfig[0.75\linewidth]{small_a}
+    \vspace{-4pt}
+    \caption{Simulation, DC-blocked detector output (\texttt{AUDIO}, green) vs.\ input tone (red) for $C_1 = 100$\,pF ($0.1$\,V/div, $0.2$\,ms/div): heavy RF carrier ripple contaminates the recovered audio waveform.}
+    \label{fig:am_small_a}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \vspace{-4pt}
+    \amfig[0.75\linewidth]{large}
+    \vspace{-4pt}
+    \caption{Simulation, $RC$ too large ($C_1 = 100$\,nF, $R_5 = 10\text{ k}\Omega$, $RC = 1$\,ms; $0.1$\,V/div, $0.2$\,ms/div): on each falling envelope slope, $C_1$ discharges slower than the envelope falls, turning off $D_2$ and causing diagonal clipping. The kink on the rising edge of \texttt{OUT} is $C_1$ loading the modulator as it recharges.}
+    \label{fig:am_large}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \vspace{-4pt}
+    \amfig[0.75\linewidth]{large_a}
+    \vspace{-4pt}
+    \caption{Simulation, DC-blocked output (\texttt{AUDIO}, green) vs.\ input tone (red) for $C_1 = 100$\,nF ($0.1$\,V/div, $0.2$\,ms/div): diagonal clipping reduces the recovered amplitude to $\approx 0.44$\,Vpp, distorts the waveform, and introduces clear phase lag.}
+    \label{fig:am_large_a}
+\end{figure}
+
+\noindent\textbf{Recovered tone verification (simulation and hardware).} In simulation at $0.8$\,V input and optimal $RC = 47\,\mu\text{s}$ (Figure~\ref{fig:am_under}), \texttt{ENV} swings from $0.27$\,V to $1.22$\,V—a peak amplitude of $0.475$\,V at $1$\,kHz. Comparing against the input envelope peak amplitude $(E_{\max} - E_{\min})/2 = 0.515$\,V shows that the detector retains $92\%$ of the envelope swing, with the diode drop ($\approx 0.35$\,V) and DC pedestal removed cleanly by $C_3 = 100$\,nF.
+
+Figure~\ref{fig:am_hw_demod} shows the physical breadboard overlay on Analog Discovery~2 (input tone on CH1 in yellow, $480$\,mV/div; DC-blocked demodulated audio on CH2 in blue, $500$\,mV/div; $620\,\mu\text{s}$/div). The recovered tone has the input frequency ($\approx 1.00$\,kHz), a clean sine shape and only a small lag, as expected from $RC = 47\,\mu\text{s}$. The traces measure $1.14$\,Vpp and $1.10$\,Vpp. This ratio ($0.96$) is higher than the $\approx 0.6$ of the simulation and the $0.76$ limit set by $R_3$ with $R_2 \parallel R_4$, and the yellow trace carries $1$\,MHz ripple coupled back from the modulator. We therefore use this capture to verify frequency and shape, not gain.
+
+\begin{figure}[H]
+    \centering
+    \vspace{-6pt}
+    \amfig[0.72\linewidth]{hw_demod.jpg}
+    \vspace{-4pt}
+    \caption{Hardware demodulation overlay on Analog Discovery~2 ($620\,\mu\text{s}$/div, $f_s = 1.282$\,MHz): input audio sine (yellow, CH1, $480$\,mV/div, $1.14$\,Vpp) and recovered detector output (blue, CH2, $500$\,mV/div, $1.10$\,Vpp).}
+    \label{fig:am_hw_demod}
+\end{figure}
+
+\noindent\textbf{Effect of over-modulation on the recovered audio.} Figures~\ref{fig:am_crit_a} and~\ref{fig:am_over_a} overlay the DC-blocked detector output (\texttt{AUDIO}, green) on the input tone (red) for $1.8$\,V and $3.0$\,V tones. Because an envelope detector cannot track negative envelope reversals, the negative half-cycles flatten sharply—mildly at $1.8$\,V ($\mu \approx 1.18$) and severely at $3.0$\,V ($\mu \approx 1.9$)—producing strong nonlinear harmonic distortion.
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}[t]{0.485\linewidth}
+        \amfig{crit_a}
+        \caption{Recovered \texttt{AUDIO} (green) vs.\ $1.8$\,V tone (red) ($0.2$\,V/div, $0.2$\,ms/div): flat bottoms appear as $\mu \approx 1.18 > 1$.}
+        \label{fig:am_crit_a}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.485\linewidth}
+        \amfig{over_a}
+        \caption{Recovered \texttt{AUDIO} (green) vs.\ $3.0$\,V tone (red) ($0.5$\,V/div, $0.2$\,ms/div): severe clipping distortion across the troughs.}
+        \label{fig:am_over_a}
+    \end{minipage}
+\end{figure}
+
+\subsection{Part C: Measurements Against Theory and Spectral Analysis}
+
+\noindent\textbf{Modulation index and power efficiency vs.\ ideal theory.} For single-tone conventional AM, the transmission power efficiency is
+\begin{equation}
+\eta = \frac{P_{\text{sidebands}}}{P_{\text{total}}} = \frac{\mu^2}{2 + \mu^2}.
+\end{equation}
+Modeling $Q_1$ as an ideal $50\%$-duty switch gives an open-switch drain voltage of $0.463 + 0.759(V_{C2} + m(t))$. In DC steady state, $V_{C2} = 0.373$\,V, giving $E(t) = 0.745 + 0.759\,m(t)$ and an ideal steady-state modulation index $\mu_{\text{ideal}} \approx 1.02\,A$ for peak tone amplitude $A$. This steady state is reached slowly: $C_2$ settles with $\tau \approx 47\,\mu\text{F} \times 1.61\text{ k}\Omega = 76$\,ms, but the waveforms were captured at $40\text{--}45$\,ms. We therefore also solved the same model numerically at $42\text{--}43$\,ms, including the detector load. Table~\ref{tab:am_theory} compares both with our measurements.
+
+\begin{table}[H]
+    \centering\footnotesize
+    \vspace{-4pt}
+    \caption{Measured modulation index $\mu$ and power efficiency $\eta$ against theory.}
+    \label{tab:am_theory}
+    \begin{tabular}{lcccccc}
+        \toprule
+        & \multicolumn{2}{c}{\textbf{Measured}} & \multicolumn{2}{c}{\textbf{Theory at $42$\,ms}} & \multicolumn{2}{c}{\textbf{Theory, steady state}} \\
+        \textbf{Setting} & $\mu$ & $\eta$ & $\mu$ & $\eta$ & $\mu$ & $\eta$ \\
+        \midrule
+        Simulation, $0.8$\,V tone & $0.48$ & $10.5\%$ & $0.48$ & $10\%$ & $0.81$ & $25\%$ \\
+        Simulation, $1.8$\,V tone & $1.18$ & $41\%$ & $1.15$ & $40\%$ & $1.83$ & $63\%$ \\
+        Simulation, $3.0$\,V tone$^*$ & $\approx 1.9$ & $\approx 64\%$ & $1.9$ & $64\%$ & $3.05$ & $82\%$ \\
+        Hardware, $\approx 0.57$\,V tone$^\dagger$ & $\approx 0.64$ & $\approx 17\%$ & -- & -- & $0.58$ & $14\%$ \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{2pt}
+    {\scriptsize $^*$$\mu$ estimated from the fraction of the period for which the envelope is negative. $^\dagger$Tone level read from Figure~\ref{fig:am_hw_demod}, a separate capture.}
+\end{table}
+
+\noindent\textbf{Why simulation and steady-state theory differ.} At $40\text{--}45$\,ms $C_2$ still holds extra charge from start-up, so the DC pedestal is above its final value and $\mu$ is lower; the envelope peaks are visibly decaying across the window. Including this settling brings theory within about $3\%$ of the simulation. The detector also loads \texttt{OUT}, which reduces the envelope amplitude from the ideal $0.607$\,V to $0.515$\,V at the $0.8$\,V setting. The hardware runs long enough to settle, so it is compared with the steady-state column.
+
+\medskip
+\noindent\textbf{AM spectrum and bandwidth.} For a $1$\,kHz tone modulating a $1$\,MHz carrier, theory predicts a carrier spectral line of amplitude $A_c$ at $f_c = 1.000$\,MHz and two symmetric sidebands of amplitude $\mu A_c / 2$ at $f_c \pm f_m = 999$\,kHz and $1001$\,kHz, occupying a bandwidth of $B_{\text{AM}} = 2f_m = 2$\,kHz. Because the carrier is a square wave, $A_c = \frac{2}{\pi}\,\frac{E_{\max}+E_{\min}}{2}$. Our measured envelopes therefore predict:
+\begin{itemize}
+    \setlength{\itemsep}{1pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{Simulation, $0.8$\,V tone:} carrier $0.68$\,V, sidebands $0.16$\,V each.
+    \item \textbf{Hardware:} carrier $0.43$\,V, sidebands $0.14$\,V each.
+\end{itemize}
+In the Proteus Fourier analysis (Figure~\ref{fig:am_fft}) both sidebands measure $\approx 0.16$\,V, as predicted, and the carrier measures $\approx 0.87$\,V. The spectral lines give
+\begin{equation}
+\mu_{\text{FFT}} = \frac{2 \times 0.16}{0.87} = 0.37, \qquad
+\eta_{\text{FFT}} = \frac{2(0.16)^2}{0.87^2 + 2(0.16)^2} = 6.3\% \approx \frac{\mu_{\text{FFT}}^2}{2 + \mu_{\text{FFT}}^2} = 6.4\%.
+\end{equation}
+The sidebands depend only on the tone, so they match. The carrier is higher and $\mu_{\text{FFT}}$ lower than at $40\text{--}45$\,ms, which is consistent with the FFT covering an earlier interval in which $C_2$ holds more charge.
+
+\begin{figure}[H]
+    \centering
+    \vspace{-6pt}
+    \amfig[0.64\linewidth]{fft}
+    \vspace{-6pt}
+    \caption{Simulated AM magnitude spectrum around $1.000$\,MHz ($50$\,mV/div, $1$\,kHz/div): carrier $A_c \approx 0.87$\,V at $1.000$\,MHz and sidebands $\approx 0.16$\,V at $999$\,kHz and $1001$\,kHz ($B_{\text{AM}} = 2$\,kHz).}
+    \label{fig:am_fft}
+\end{figure}
+
+\vspace{-6pt}
+\subsection{Radio Reception and Key Takeaways}
+
+\begin{table}[H]
+    \centering\footnotesize
+    \vspace{-6pt}
+    \caption{Over-the-air AM (MW) radio reception test summary.}
+    \label{tab:am_radio}
+    \begin{tabularx}{\linewidth}{@{} l X @{}}
+        \toprule
+        \textbf{Test Parameter} & \textbf{Observed Result} \\
+        \midrule
+        Carrier frequency & $1.000$\,MHz from ESP32; picked up across $\approx 900\text{ kHz}\text{--}1.0\text{ MHz}$ on the analog radio dial. \\
+        Transmitting antenna & $1$\,m wire loop: one end connected to \texttt{OUT}, the other end left floating. \\
+        Reception range & Clear reception from $\approx 1$\,cm up to $40$\,cm, fading rapidly with distance. \\
+        Orientation effect & Audio became noticeably louder and clearer when the loop antenna was positioned along the side of the radio. \\
+        Audio & Podcast audio was heard loudly over the air, with background noise. Turning the volume up made it slightly distorted. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\vspace{-6pt}
+\noindent\textbf{Discussion and what we learned.}
+\begin{itemize}
+    \setlength{\itemsep}{1pt}
+    \setlength{\parskip}{0pt}
+    \vspace{-4pt}
+    \item \textbf{Range, dial spread, and noise:} The $1$\,m wire is tiny compared to the $300$\,m wavelength at $1$\,MHz, so radiation efficiency is very low and coupling is strictly near-field ($1\text{--}40$\,cm). Hearing the signal from $900$\,kHz to $1$\,MHz on the dial reflects strong near-field overload of the portable radio's front end, broad IF selectivity, and analog dial inaccuracy. Breadboard lead inductance and ambient RF interference contribute the audible noise floor.
+    \item \textbf{Antenna orientation and ferrite-rod coupling:} The radio's ferrite-rod coil responds to the magnetic field along its axis, so reception was best with the wire along the side of the radio. One end of our wire was left floating, so its current, and therefore its magnetic field, was small, which limited the range. A closed multi-turn loop driven through a buffer would couple better.
+    \item \textbf{Over-modulation by ear:} The slight distortion at higher volume is what Figures~\ref{fig:am_crit_a}--\ref{fig:am_over_a} predict once troughs are clipped flat. We did not capture the envelope at that volume, so we cannot confirm that $\mu$ exceeded $1$.
+\end{itemize}

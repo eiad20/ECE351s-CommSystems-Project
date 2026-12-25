@@ -1,6 +1,6 @@
 /* ============================================================================
    ECE 351s Practical Project (I) - Part A: Digital AM Signal Generator
-   Target Board : ESP32 DevKit (30-pin Dev Module, Arduino-ESP32 Core v2.x & v3.x)
+   Target Board : ESP32 DevKit (30-pin Dev Module, Arduino-ESP32 Core v3.x)
    Serial Setup : 115200 baud
 
    OVERVIEW:
@@ -30,7 +30,7 @@
    2. BUILT-IN DIAGNOSTIC PROBES (Optional — 3.3V MAX! Never feed >3.3V into ESP32):
       - Board Label: D34 (or G34 / 34) | GPIO 34 | Left side, 4th pin from top
         Function   : Hardware Pulse Counter (PCNT) Frequency Meter (up to 1.6 MHz)
-                     Jumper D18 -> D34 to verify the RF carrier frequency.
+                     Jumper D27 -> D34 to verify the RF carrier frequency.
 
       - Board Label: D35 (or G35 / 35) | GPIO 35 | Left side, 5th pin from top
         Function   : Analog Node Probe (12-bit ADC, 0 to 3.3V)
@@ -40,7 +40,7 @@
    3. SERIAL MONITOR CONTROLS (Send single characters at 115200 baud):
       '+' / '-' : Increase or decrease 1 kHz sine wave amplitude (0 to 127)
       'm'       : Mute / unmute the 1 kHz audio tone (remembers previous level)
-      'c'       : Toggle RF carrier ON or OFF (holds D18 / GPIO 18 LOW when OFF)
+      'c'       : Toggle RF carrier ON or OFF (holds D27 / GPIO 27 LOW when OFF)
       '<' / '>' : Shift carrier frequency DOWN ('<') or UP ('>') by 50 kHz
                   between 600 kHz and 1.600 MHz.
       'p'       : Print current carrier frequency, amplitude, and D34 reading.
@@ -55,7 +55,7 @@
 const uint8_t PIN_CARRIER = 27;   // LEDC hardware RF carrier output
 const uint8_t PIN_AUDIO   = 25;   // Built-in DAC1: real analog 1 kHz sine wave
 const uint8_t PIN_REF     = 26;   // 1 kHz square-wave oscilloscope trigger
-const uint8_t PIN_COUNT   = 34;   // PCNT input (jumper from D18 to verify fc)
+const uint8_t PIN_COUNT   = 34;   // PCNT input (jumper from D27 to verify fc)
 const uint8_t PIN_PROBE   = 35;   // ADC1 input (3.3V max analog circuit probe)
 
 // ---- Carrier & Counter Settings --------------------------------------------
@@ -106,7 +106,7 @@ void IRAM_ATTR onAudioTimer() {
 // ---- Hardware Pulse Counter (PCNT) on GPIO 34 ------------------------------
 void setupCounter() {
   pcnt_unit_config_t unitCfg = {};
-  unitCfg.low_limit  = 0;
+  unitCfg.low_limit  = -1;   // driver requires a negative low limit
   unitCfg.high_limit = 32767;
   pcnt_new_unit(&unitCfg, &pcntUnit);
 
