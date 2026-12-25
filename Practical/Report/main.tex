@@ -1,0 +1,66 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[a4paper, margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+% Match previous report section numbering: 1 -> 1.A -> 1.A.1
+\renewcommand{\thesubsection}{\thesection.\Alph{subsection}}
+\renewcommand{\thesubsubsection}{\thesubsection.\arabic{subsubsection}}
+
+% Helpers for Analog section figures
+\newcommand{\amfig}[2][\linewidth]{\includegraphics[width=#1]{figures/analog/#2}}
+\newcommand{\ampair}[4]{%
+    \begin{figure}[H]
+        \centering
+        \begin{minipage}[t]{0.485\linewidth}\amfig{#1}\caption{#2}\end{minipage}\hfill
+        \begin{minipage}[t]{0.485\linewidth}\amfig{#3}\caption{#4}\end{minipage}
+    \end{figure}%
+}
+
+% Clean placeholder box so the project compiles before figures are uploaded.
+% Replace \figplaceholder{...} with \includegraphics[width=\linewidth]{...} once ready.
+\newcommand{\figplaceholder}[3][3.2cm]{%
+    \fbox{%
+        \parbox[c][#1][c]{0.94\linewidth}{%
+            \centering\small\color{gray}%
+            \textbf{[Figure Placeholder]}\par\vspace{3pt}%
+            \texttt{\detokenize{#2}}\par\vspace{2pt}%
+            {\footnotesize #3}%
+        }%
+    }%
+}
+
+\begin{document}
+
+% Page 1: Title Page & Team Contribution Table
+\input{sections/title_page}
+\clearpage
+
+% Section 1: Analog Communication (AM Transmitter & Envelope Detector)
+\section{Analog Communication}
+\input{sections/analog}
+\clearpage
+
+% Section 2: Digital Communication
+\section{Digital Communication}
+
+% Part A: Line Codes on Real Pins
+\input{sections/partA}
+\clearpage
+
+% Part B: A Modem Over Sound — FSK
+\input{sections/partB}
+\clearpage
+
+% Part C: A Long Cable as the Channel: ISI & Eye Diagram
+\input{sections/partC}
+
+\end{document}

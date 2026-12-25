@@ -1,0 +1,290 @@
+% Local unit macros for Part C (upright units, no extra packages needed)
+\providecommand{\us}{\,\text{\textmu s}}
+\providecommand{\un}[1]{\,\mathrm{#1}}
+
+\subsection{Part C: A Long Cable as the Channel (ISI and Eye Diagram)}
+
+\subsubsection{Item 1: Cable Channel Time Constant and Bandwidth}
+
+\textbf{Channel hardware and choice of $R$.} One ESP32 UART drives a $30$~m Cat6 cable through a series resistor $R_s = 1~\text{k}\Omega$. One wire of a twisted pair carries the signal and the other wire is the ground return. A second UART on the same ESP32 receives at the far end, and an Analog Discovery~2 (WaveForms, Channel~1, $100$~MS/s) probes the receiver pin (Figure~\ref{fig:partC_sch}). On its own, the cable's $\sim$$1.5$~nF barely slows the ESP32 pin, whose output resistance is only tens of ohms ($\tau < 0.1\us$). The $1~\text{k}\Omega$ series resistor was chosen for two reasons:
+\vspace{-4pt}
+\begin{itemize}
+    \setlength{\itemsep}{1pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{\boldmath Useful time constant.} It gives $\tau = R_s C \approx 1.5\us$ (nominal), which lies between $T_b = 8.68\us$ and $T_b = 1\us$, so the test rates span an open, a closing and a closed eye.
+    \item \textbf{\boldmath Safe pin current and voltage.} The current is limited to $3.3~\text{V}/1~\text{k}\Omega = 3.3$~mA, and every node stays within $0$--$3.3$~V.
+\end{itemize}
+\vspace{-3pt}
+
+\begin{figure}[H]
+    \centering
+    \vspace{-4pt}
+    \includegraphics[width=0.55\linewidth]{figures/partC/channel_schematic.png}
+    \vspace{-4pt}
+    \caption{Part C: Cable channel test circuit (ESP32 UART TX $\rightarrow$ $R_s = 1~\text{k}\Omega$ $\rightarrow$ $30$~m Cat6 $\rightarrow$ ESP32 UART RX), modeled as a simple first-order low-pass $RC$ filter with the cable treated as a single capacitor.}
+    \label{fig:partC_sch}
+    \vspace{-4pt}
+\end{figure}
+
+{\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
+\textbf{Measuring $\tau$ and the capacitance per metre.} In the $115.2$~kbit/s capture (Figure~\ref{fig:partC_eye}(a), $2$~V/div, $5.9\us$/div), each edge settles completely before the next bit. The $10\%$--$90\%$ rise time read from the graticule is $t_r \approx 2.5\us$ ($\approx 0.42$~div). Using the first-order relation $t_r = \tau \ln 9 \approx 2.2\tau$ (cross-checked against the $63.2\%$ point of the exponential recovery):
+\begin{equation}
+    \tau = \frac{t_r}{2.2} \approx \frac{2.5\us}{2.2} \approx 1.15\us \qquad (\text{range: } 1.1\us\text{--}1.2\us)
+\end{equation}
+Treating the whole cable as a single capacitor, $\tau \approx R_s C_{\text{total}}$ with $R_s = 1000\un{\Omega}$ and $L = 30\un{m}$:
+\begin{align}
+    C_{\text{total}} &= \frac{\tau}{R_s} \approx \frac{1.15 \times 10^{-6}\un{s}}{1000\un{\Omega}} = 1.15\un{nF} \qquad (1150\un{pF}) \\
+    C' &= \frac{C_{\text{total}}}{L} \approx \frac{1150\un{pF}}{30\un{m}} \approx 38\un{pF/m} \qquad (\text{range: } 36\text{--}40\un{pF/m}) \\
+    B &= \frac{1}{2\pi\tau} \approx \frac{1}{2\pi \times 1.15 \times 10^{-6}\un{s}} \approx 138\un{kHz}
+\end{align}
+For comparison, the nominal $C' = 50\un{pF/m}$ predicts $\tau_{\text{theo}} = R_s C' L = (1000\un{\Omega})(50\un{pF/m})(30\un{m}) = 1.5\us$ and $B_{\text{theo}} \approx 106\un{kHz}$.
+The measured $C'$ is about 25\% below nominal. Possible reasons are the single-ended wire-to-wire geometry (the nominal figure is a mutual-pair value), the graticule reading resolution, and the ESP32 driver's own output resistance, which adds to $R_s$ and was ignored.\par}
+
+Table~\ref{tab:partC_channel} compares measured and theoretical values and compares $\tau$ with $T_b$. The term $1 - e^{-T_b/\tau}$ is the fraction of the full swing reached within one bit; the remainder carries into the next bit as inter-symbol interference (ISI).
+
+\begin{table}[!t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{0.95}
+    \vspace{-4pt}
+    \caption{Cable channel parameters: theoretical (nominal $C' = 50$~pF/m) vs.\ measured ($t_r$ from the $115.2$~kbit/s capture), and $\tau$ compared with the bit duration.}
+    \label{tab:partC_channel}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}} l c c @{}}
+        \toprule
+        Channel Quantity & Theoretical & Measured \\
+        \midrule
+        Capacitance per metre $C'$       & $50$~pF/m            & $\approx 38$~pF/m ($36$--$40$) \\
+        Total capacitance $C = C'L$      & $1.50$~nF            & $\approx 1.15$~nF \\
+        Time constant $\tau = R_s C$     & $1.50\us$          & $\approx 1.15\us$ ($1.1$--$1.2$) \\
+        Rise time $t_r = 2.2\tau$        & $3.3\us$           & $\approx 2.5\us$ \\
+        Bandwidth $B = 1/(2\pi\tau)$     & $106$~kHz            & $\approx 138$~kHz \\
+        \bottomrule
+    \end{tabular*}
+    \\[6pt]
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}} l c c c c c @{}}
+        \toprule
+        Bit Rate ($R_b$) & $T_b$ (\textmu s) & Nyquist $R_b/2$ & $T_b/\tau$ (meas.\,/\,theo.) & $1 - e^{-T_b/\tau}$ (meas.) & Predicted Eye \\
+        \midrule
+        $115.2$~kbit/s & $8.68$ & $57.6$~kHz  & $7.55$ / $5.79$ & $99.9\%$ & Open \\
+        $500$~kbit/s   & $2.00$ & $250$~kHz   & $1.74$ / $1.33$ & $82.4\%$ & Partially closed \\
+        $1$~Mbit/s     & $1.00$ & $500$~kHz   & $0.87$ / $0.67$ & $58.1\%$ & Closed \\
+        \bottomrule
+    \end{tabular*}
+    \vspace{-4pt}
+\end{table}
+
+At $115.2$~kbit/s the bandwidth ($138$~kHz) is well above the data's Nyquist bandwidth ($57.6$~kHz). At $500$~k and $1$~Mbit/s the Nyquist bandwidth ($250$/$500$~kHz) exceeds $B$, so ISI is expected.
+
+\subsubsection{Item 2: Bit Error Rate versus Bit Rate}
+
+\textbf{Test.} At each bit rate one UART sent $12\,000$ bytes ($96\,000$ bits) through the cable, and the second UART on the same ESP32 counted the bit errors, giving $\text{BER} = \text{bit errors}/96\,000$ (wrong bytes were also counted, since the brief asks for them). Each rate was run at least three times. Figure~\ref{fig:partC_serial} shows one Serial Monitor run per rate, and Table~\ref{tab:partC_errors} sums all runs.
+
+{\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
+\textbf{Prediction.} The receiver samples each bit at its middle ($T_b/2$) and compares it with $V_{\text{th}} \approx 1.65\un{V}$. The hardest bit is one that follows a long run of the opposite value, because the line starts from the far rail. A `1' is still read correctly if
+\begin{equation}
+    V_{1,\min} = V_{\text{low}} + \Delta V\left(1 - e^{-T_b/2\tau}\right) > V_{\text{th}}
+    \;\;\Longrightarrow\;\;
+    T_b > 2\tau \ln\frac{3.2\un{V}}{1.65\un{V}} \approx 1.52\us
+    \;\;\Longrightarrow\;\;
+    R_b \lesssim 656\un{kbit/s}.
+    \label{eq:partC_bound}
+\end{equation}
+Below this bit duration, the worst-case bits are expected to be misread.\par}
+
+\begin{figure}[H]
+    \centering
+    \vspace{-4pt}
+    \begin{subfigure}[b]{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/serial_115k.png}
+        \caption{$115.2$~kbit/s: BER $= 0$}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/serial_500k.png}
+        \caption{$500$~kbit/s: BER $= 0$}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/serial_750k.png}
+        \caption{$750$~kbit/s: BER $= 0$}
+    \end{subfigure}
+    \\[3pt]
+    \begin{subfigure}[b]{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/serial_800k.png}
+        \caption{$800$~kbit/s: BER $= 3.1 \times 10^{-5}$}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/serial_810k.png}
+        \caption{$810$~kbit/s: BER $= 2.1 \times 10^{-5}$}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/serial_850k.png}
+        \caption{$850$~kbit/s: BER $= 2.7 \times 10^{-3}$}
+    \end{subfigure}
+    \\[3pt]
+    \begin{subfigure}[b]{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/serial_1M.png}
+        \caption{$1$~Mbit/s: BER $= 6.8 \times 10^{-2}$}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/serial_8M1.png}
+        \caption{$8.1$~Mbit/s: BER $= 0.65$}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/serial_10M.png}
+        \caption{$10$~Mbit/s: BER $= 0.68$}
+    \end{subfigure}
+    \vspace{-4pt}
+    \caption{Part C, Item 2: One Serial Monitor run at each bit rate ($96\,000$ bits per run, $30$~m Cat6, $R_s = 1~\text{k}\Omega$), labelled with its measured BER.}
+    \label{fig:partC_serial}
+    \vspace{-4pt}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{0.95}
+    \vspace{-4pt}
+    \caption{Measured bit error rate vs.\ bit rate, summed over all runs ($96\,000$ bits per run). No errors in $288\,000$ bits means $\text{BER} < 3.5 \times 10^{-6}$.}
+    \label{tab:partC_errors}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}} l c c c c c c c c @{}}
+        \toprule
+        Bit Rate & $T_b$ (\textmu s) & $T_b/\tau$ & Runs & Bits Sent & \textbf{Bit Errors} & \textbf{Mean BER} & Wrong Bytes & Result \\
+        \midrule
+        $115.2$~kbit/s & $8.68$  & $7.55$  & 3  & $288$k & $0$         & $< 3.5 \times 10^{-6}$ & $0$        & No errors \\
+        $500$~kbit/s   & $2.00$  & $1.74$  & 3  & $288$k & $0$         & $< 3.5 \times 10^{-6}$ & $0$        & No errors \\
+        $750$~kbit/s   & $1.33$  & $1.16$  & 3  & $288$k & $0$         & $< 3.5 \times 10^{-6}$ & $0$        & \textbf{Highest error-free} \\
+        $800$~kbit/s   & $1.25$  & $1.09$  & 3  & $288$k & $6$         & $2.1 \times 10^{-5}$   & $6$        & First errors \\
+        $810$~kbit/s   & $1.23$  & $1.07$  & 3  & $288$k & $5$         & $1.7 \times 10^{-5}$   & $5$        & Rare errors \\
+        $850$~kbit/s   & $1.18$  & $1.02$  & 3  & $288$k & $799$       & $2.8 \times 10^{-3}$   & $799$      & Errors \\
+        $1$~Mbit/s     & $1.00$  & $0.87$  & 10 & $960$k & $58\,218$   & $6.1 \times 10^{-2}$   & $53\,058$  & Many errors \\
+        $8.1$~Mbit/s   & $0.123$ & $0.107$ & 4  & $384$k & $250\,165$  & $0.65$                 & all        & Link fails \\
+        $10$~Mbit/s    & $0.100$ & $0.087$ & 3  & $288$k & $196\,718$  & $0.68$                 & all        & Link fails \\
+        \bottomrule
+    \end{tabular*}
+    \vspace{-4pt}
+\end{table}
+
+\begin{figure}[!t]
+    \centering
+    \vspace{-4pt}
+    \includegraphics[width=0.68\linewidth]{figures/partC/ber_vs_rate.png}
+    \vspace{-4pt}
+    \caption{Part C, Item 2: Mean BER vs.\ bit rate (error bars: run-to-run range; $\triangledown$: no errors observed).}
+    \label{fig:partC_ber}
+    \vspace{-4pt}
+\end{figure}
+
+\textbf{Results.}
+\vspace{-4pt}
+\begin{itemize}
+    \setlength{\itemsep}{1pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{\boldmath Up to $750$~kbit/s: no errors.} BER $< 3.5 \times 10^{-6}$. The \textbf{\boldmath highest error-free rate is $750$~kbit/s}.
+    \item \textbf{\boldmath $800$--$810$~kbit/s: first errors.} BER $\approx 2 \times 10^{-5}$ ($1$--$3$ bit errors per run): only the hardest bit patterns fail.
+    \item \textbf{\boldmath $850$~kbit/s to $1$~Mbit/s: errors grow fast.} BER rises from $2.8 \times 10^{-3}$ to $6.1 \times 10^{-2}$. At $1$~Mbit/s, $T_b < \tau$ and the eye is closed (Item~3).
+    \item \textbf{\boldmath $8.1$ and $10$~Mbit/s: link fails.} BER $\approx 0.65$--$0.68$ and whole bytes are lost. These rates are also above the ESP32 UART's $5$~Mbit/s limit.
+\end{itemize}
+\vspace{-3pt}
+The errors begin slightly above the $656$~kbit/s prediction of Eq.~(\ref{eq:partC_bound}), because the prediction is a worst case. Both agree that errors appear once $T_b$ shrinks to about the channel time constant ($T_b \approx 1.1\tau$).
+
+\subsubsection{Item 3: Eye Diagrams and Inter-Symbol Interference}
+
+Figure~\ref{fig:partC_eye} pairs each WaveForms capture (Channel~1, $2$~V/div, rising-edge trigger at $1.6$~V) with a simulated two-UI eye of the same channel (random NRZ through $\tau = 1.15\us$, rails $0.13$/$3.33$~V, small jitter; eye height at the eye centre, eye width at $\approx 1.7$~V). Table~\ref{tab:partC_eye} lists both sets of metrics, interpreted below in terms of ISI.
+
+\begin{figure}[H]
+    \centering
+    \vspace{-4pt}
+    \begin{subfigure}[b]{0.43\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/cap_115k.jpg}
+        \caption{Measured, $115.2$~kbit/s ($2$~V/div, $5.9\us$/div)}
+    \end{subfigure}
+    \hspace{0.02\linewidth}
+    \begin{subfigure}[b]{0.43\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/sim_eye_115k.png}
+        \caption{Simulated, $115.2$~kbit/s ($\tau/T_b = 0.13$)}
+    \end{subfigure}
+    \\[1pt]
+    \begin{subfigure}[b]{0.43\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/cap_500k.jpg}
+        \caption{Measured, $500$~kbit/s ($2$~V/div, $5.9\us$/div)}
+    \end{subfigure}
+    \hspace{0.02\linewidth}
+    \begin{subfigure}[b]{0.43\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/sim_eye_500k.png}
+        \caption{Simulated, $500$~kbit/s ($\tau/T_b = 0.58$)}
+    \end{subfigure}
+    \\[1pt]
+    \begin{subfigure}[b]{0.43\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/cap_1M.jpg}
+        \caption{Measured, $1$~Mbit/s ($2$~V/div, $4.2\us$/div)}
+    \end{subfigure}
+    \hspace{0.02\linewidth}
+    \begin{subfigure}[b]{0.43\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/partC/sim_eye_1M.png}
+        \caption{Simulated, $1$~Mbit/s ($\tau/T_b = 1.15$)}
+    \end{subfigure}
+    \vspace{-4pt}
+    \caption{Part C, Item 3: Far-end waveforms and eye diagrams ($30$~m Cat6, $R_s = 1~\text{k}\Omega$). Left: measured single-shot trace (top) and persistence view (bottom; 273, 153 and 42 acquisitions). Right: simulated two-UI eye of the same $RC$ channel. The eye closes progressively as $T_b$ approaches $\tau$.}
+    \label{fig:partC_eye}
+    \vspace{-4pt}
+\end{figure}
+
+
+\begin{table}[!t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{0.95}
+    \vspace{-4pt}
+    \caption{Eye metrics: measured (WaveForms persistence graticule) vs.\ theoretical (simulated $RC$ eye, $\tau = 1.15\us$). Peak-to-peak jitter $= 1\,\text{UI} - \text{eye width}$.}
+    \label{tab:partC_eye}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}} l cc cc cc @{}}
+        \toprule
+        & \multicolumn{2}{c}{$115.2$~kbit/s} & \multicolumn{2}{c}{$500$~kbit/s} & \multicolumn{2}{c}{$1$~Mbit/s} \\
+        \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+        Metric & Meas. & Theo. & Meas. & Theo. & Meas. & Theo. \\
+        \midrule
+        Eye height (V)       & $\approx 3.2$  & $3.10$ & $\approx 1.3$ ($1.2$--$1.5$) & $1.62$ & No clear opening & $0.24$ \\
+        Eye width (\textmu s)   & $\approx 8.0$  & $7.88$ & $\approx 0.9$ ($0.8$--$1.0$) & $1.59$ & Closed           & $0.45$ \\
+        Eye width (UI)       & $0.92$         & $0.91$ & $\approx 0.45$               & $0.80$ & Closed           & $0.45$ \\
+        Peak-to-peak jitter  & $0.68\us$ ($7.8\%$\,UI) & $0.80\us$ & $\approx 1.1\us$ ($55\%$\,UI) & $0.41\us$ & -- & $0.55\us$ \\
+        \bottomrule
+    \end{tabular*}
+    \vspace{-4pt}
+\end{table}
+
+\vspace{-4pt}
+\begin{itemize}
+    \setlength{\itemsep}{1pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{\boldmath $115.2$~kbit/s ($T_b = 7.5\tau$): open eye, no ISI.} Each edge reaches $99.9\%$ of the rail before the next bit, so all traces lie on two flat rails. Eye: $3.2$~V, $0.92$~UI, matching the simulation within $0.1$~V and $0.01$~UI. The small width loss is edge slope and jitter.
+    \item \textbf{\boldmath $500$~kbit/s ($T_b = 1.74\tau$): ISI appears.} A bit reaches only $82\%$ of the swing, so its starting level depends on earlier bits ($\approx 0.7$ or $2.7$~V after an isolated bit). The trace never settles (``shark fin''), and several curve families fill the eye: $1.3$--$1.6$~V, $0.45$--$0.8$~UI. Still error-free.
+    \item \textbf{\boldmath $1$~Mbit/s ($T_b = 0.87\tau$): eye closed.} A bit reaches only $58\%$ of the swing, so isolated bits stay as ripples near the $1.65$~V threshold. The persistence band is almost uniformly filled; even the ideal simulated eye keeps only $0.24$~V $\times$ $0.45$~UI. This matches the $6 \times 10^{-2}$ BER in Item~2.
+\end{itemize}
+\vspace{-3pt}
+
+\textbf{Why the measured $500$~kbit/s eye is narrower than simulated.} WaveForms overlays edge-triggered acquisitions in absolute time instead of folding them onto a recovered bit clock, so crossings from different acquisitions (plus transmitter jitter) smear across the UI ($0.45$ vs.\ $0.80$~UI). Folding exported samples modulo $T_b$ would give a true eye.
+
+\textbf{What we learned.} The product $R \times C$ sets the channel: the cable alone ($\approx 38$~pF/m) is too small to matter, and the $1~\text{k}\Omega$ series resistor brings it to $\tau \approx 1.15\us$ ($B \approx 138$~kHz). The figure of merit is $T_b/\tau$. At $T_b/\tau \gtrsim 5$ (115.2~kbit/s) every bit settles and the eye is wide open. Near $T_b/\tau \approx 2$ (500~kbit/s) ISI shrinks the eye but the link is still error-free. The highest error-free rate was $750$~kbit/s ($T_b \approx 1.16\tau$); below $T_b/\tau \approx 1.1$ the worst-case bits fall on the wrong side of the threshold and the BER climbs from $2 \times 10^{-5}$ to $6 \times 10^{-2}$ by $1$~Mbit/s, exactly the closing eye and errors the brief predicts. A faster error-free link over this cable would need a smaller $R_s$, a differential driver, or equalization.
