@@ -9,7 +9,28 @@
 \usepackage{tabularx}
 \usepackage{float}
 \usepackage{xcolor}
+\usepackage{listings}
 \usepackage[hidelinks]{hyperref}
+
+% Compact clean C code listing style for firmware snippets
+\lstdefinestyle{cstyle}{
+    language=C,
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\bfseries\color{blue!65!black},
+    commentstyle=\itshape\color{green!40!black},
+    stringstyle=\color{red!60!black},
+    backgroundcolor=\color{gray!7},
+    frame=single,
+    rulecolor=\color{gray!35},
+    breaklines=true,
+    tabsize=4,
+    showstringspaces=false,
+    aboveskip=4pt,
+    belowskip=4pt,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+\lstset{style=cstyle}
 
 % Match previous report section numbering: 1 -> 1.A -> 1.A.1
 \renewcommand{\thesubsection}{\thesection.\Alph{subsection}}

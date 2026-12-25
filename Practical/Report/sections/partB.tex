@@ -2,31 +2,60 @@
 
 \subsubsection{Item 1: Frequency Selection, Bit Rate, Synchronization, and Detection}
 
-\textbf{Transmitter hardware.} The ESP32 generates switched square-wave tones on a GPIO pin that drives an $8~\Omega$ speaker through an NPN transistor stage (Figure~\ref{fig:partB_hw}). A transistor driver is necessary because an $8~\Omega$ speaker draws far more current than an ESP32 pin can safely source. The room audio is recorded on a laptop microphone as uncompressed 16-bit PCM WAV ($f_s = 44100$~Hz) with all OS noise suppression and audio enhancements disabled so that steady FSK tones are not attenuated mid-packet. All synchronization, demodulation, deserialization, and BER blocks are written from scratch in Python using elementary array operations.
+\textbf{Transmitter hardware and H-bridge speaker driver.} The ESP32 synthesizes switched square-wave FSK tones on a single GPIO pin (\texttt{AUDIO\_GPIO = GPIO~19} in the unified firmware; initially tested on \texttt{GPIO~25} on the standalone breadboard) to drive an $8~\Omega$ speaker. Driving an $8~\Omega$ load directly from an ESP32 pin exceeds its current limit, and our initial single NPN transistor stage overheated rapidly while producing weak acoustic volume—restricting reception range. Replacing the single transistor with an \textbf{L298N dual H-bridge module} powered by an external $10$~V DC supply (\texttt{VCC/12V} terminal, with \texttt{ENA} enabled, \texttt{IN1} driven by the ESP32, \texttt{IN2} left unconnected, and a shared common \texttt{GND} tying the ESP32, L298N, and $10$~V negative return together) solved both problems: the L298N's integrated heatsink and high-current output stage delivered loud, distortion-free acoustic tones without overheating (Figure~\ref{fig:partB_hw}a). Figure~\ref{fig:partB_hw}(b) verifies the raw ESP32 FSK tone transition directly on the oscilloscope ($2$~V/div, $5$~ms/div, $160$~kHz sampling), showing $f_0 = 1250$~Hz ($25$~cycles in $20$~ms) switching cleanly at $t=0$~ms to $f_1 = 2000$~Hz ($40$~cycles in $20$~ms).
+
+The room audio is recorded on a laptop microphone as uncompressed 16-bit PCM WAV ($f_s = 44100$~Hz) with all OS noise suppression and audio enhancements disabled so that steady FSK tones are not attenuated mid-packet. All synchronization, demodulation, deserialization, and BER blocks are written from scratch in Python using elementary array operations.
 
 \begin{figure}[H]
     \centering
     \vspace{-4pt}
-    \begin{subfigure}[b]{0.46\linewidth}
+    \begin{subfigure}[b]{0.485\linewidth}
         \centering
-        % \includegraphics[width=\linewidth]{figures/partB/tx_schematic.png}
-        \figplaceholder[2.2cm]{figures/partB/tx_schematic.png}{ESP32 + NPN transistor + 8 Ohm speaker schematic (label all component values)}
-        \caption{Transmitter driver schematic}
+        \includegraphics[width=\linewidth, height=4.05cm, keepaspectratio]{figures/partB/hbridge_circuit.jpg}
+        \caption{ESP32 + L298N H-bridge + $8~\Omega$ speaker wiring ($10$~V supply on \texttt{VCC}, common \texttt{GND})}
     \end{subfigure}
     \hfill
-    \begin{subfigure}[b]{0.46\linewidth}
+    \begin{subfigure}[b]{0.485\linewidth}
         \centering
-        % \includegraphics[width=\linewidth]{figures/partB/tx_breadboard.jpg}
-        \figplaceholder[2.2cm]{figures/partB/tx_breadboard.jpg}{Photo of physical ESP32 + speaker setup}
-        \caption{Physical breadboard setup}
+        \includegraphics[width=\linewidth, height=4.05cm, keepaspectratio]{figures/partB/two_tones_scope.jpg}
+        \caption{ESP32 FSK output at $t=0$~ms: $1250$~Hz (\texttt{'0'}) $\rightarrow$ $2000$~Hz (\texttt{'1'}), $2$~V/div, $5$~ms/div}
     \end{subfigure}
     \vspace{-4pt}
-    \caption{Part B: Acoustic FSK transmitter circuit schematic and breadboard implementation.}
+    \caption{Part B: Acoustic FSK transmitter H-bridge hardware circuit and oscilloscope tone-transition capture.}
     \label{fig:partB_hw}
     \vspace{-4pt}
 \end{figure}
 
-\textbf{Choice of frequencies, bit rate, and framing.} Table~\ref{tab:partB_params} summarizes the air-interface parameters agreed between the transmitter and receiver. NRZ line coding is used rather than Manchester so that the receiver integrates over the full bit period $T_b = 20$~ms, maximizing SNR while avoiding the $2\times$ bandwidth penalty of Manchester.
+\textbf{Choice of frequencies, bit rate, and framing evolution.} Table~\ref{tab:partB_params} summarizes the air-interface parameters agreed between the transmitter and receiver. NRZ line coding is used rather than Manchester so that the receiver integrates over the full bit period $T_b = 20$~ms, maximizing SNR while avoiding the $2\times$ bandwidth penalty of Manchester. In our initial transmitter prototype, we planned to wrap every ASCII character with a per-byte Start Byte (\texttt{240} = \texttt{0xF0} = \texttt{11110000}) and End Byte (\texttt{15} = \texttt{0x0F} = \texttt{00001111}). Because per-byte delimiters tripled frame duration and lacked alternating transitions for sub-bit clock alignment, we replaced them with a single 4-byte frame header—two alternating \texttt{PREAMBLE\_BYTE} bytes (\texttt{170} = \texttt{0xAA} = \texttt{10101010}) followed by the 16-bit sync word (\texttt{236} = \texttt{0xEC}, \texttt{161} = \texttt{0xA1})—followed by \texttt{"G30"} repeated \textbf{21 times} ($21 \times 3 \times 8 = 504$~payload bits, exceeding the $\ge 500$-bit BER requirement in one packet).
+
+\textbf{Transmitter firmware implementation.} As noted in Part~A, the transmitter runs on Core~1 via FreeRTOS using our custom $1~\mu\text{s}$ hardware timer (\texttt{mcal\_timer}) and GPIO driver (\texttt{mcal\_gpio}). Each square-wave half-period ($\frac{10^6}{2 f}$: $250~\mu\text{s}$ for $2000$~Hz, $400~\mu\text{s}$ for $1250$~Hz) is scheduled against an absolute timestamp pointer \texttt{*next\_edge} so loop overhead never accumulates into bit-timing drift across the 536-bit frame (Listing~\ref{lst:partB_tx}).
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[caption={Core FSK tone synthesizer and 21-repeat framed transmitter in \texttt{src/main.c} (Core~1, \texttt{mcal\_timer}).}, label={lst:partB_tx}]
+static void play_tone(uint32_t freq_hz, uint32_t duration_us, uint64_t *next_edge) {
+    uint32_t half_period = 1000000U / (2U * freq_hz);
+    uint32_t half_cycles = duration_us / half_period;
+    PIN_LEVEL level = HIGH;
+    for (uint32_t i = 0; i < half_cycles; i++) {
+        gpio_write_pin(AUDIO_GPIO, level);
+        level = (level == HIGH) ? LOW : HIGH;
+        *next_edge += half_period;
+        timer_wait_until(*next_edge);
+    }
+}
+
+static void transmit(const char *text, line_code_type mode) {
+    uint64_t edge = timer_get_us();
+    send_byte(170U, mode, &edge); send_byte(170U, mode, &edge); /* Preamble: 0xAA 0xAA */
+    send_byte(236U, mode, &edge); send_byte(161U, mode, &edge); /* Sync:     0xEC 0xA1 */
+    for (int rep = 21; rep > 0; rep--) {                        /* "G30" x 21 = 504 b  */
+        for (size_t i = 0; i < strlen(text); i++)
+            send_byte((uint8_t)text[i], mode, &edge);
+        gpio_write_pin(AUDIO_GPIO, LOW);
+    }
+}
+\end{lstlisting}
+\end{minipage}
 
 \begin{table}[H]
     \centering
@@ -87,13 +116,13 @@ Two practical hardware effects are directly visible in Figure~\ref{fig:partB_q2}
 \begin{figure}[H]
     \centering
     \vspace{-4pt}
-    \begin{subfigure}[b]{0.78\linewidth}
+    \begin{subfigure}[b]{0.72\linewidth}
         \centering
         \includegraphics[width=\linewidth]{figures/partB/stage4_bit_zoom.png}
         \caption{Zoomed single \texttt{'0'} bit ($f_0 = 1250$~Hz) vs.\ single \texttt{'1'} bit ($f_1 = 2000$~Hz, 40 cycles)}
     \end{subfigure}
     \\[2pt]
-    \begin{subfigure}[b]{0.78\linewidth}
+    \begin{subfigure}[b]{0.72\linewidth}
         \centering
         \includegraphics[width=\linewidth]{figures/partB/stage2_waveform_fft.png}
         \caption{Pre-conditioned waveform $r[n]$ (top) and measured magnitude spectrum vs.\ theoretical $f_0, f_1$ (bottom)}
@@ -135,20 +164,20 @@ Table~\ref{tab:partB_ber} summarizes the measured receiver performance over $504
 
 \begin{figure}[H]
     \centering
-    \vspace{-4pt}
-    \begin{subfigure}[b]{0.75\linewidth}
+    \vspace{-6pt}
+    \begin{subfigure}[b]{0.55\linewidth}
         \centering
         \includegraphics[width=\linewidth]{figures/partB/stage4_energies.png}
         \caption{Gain-balanced correlator energies $E_{0,\text{norm}}$ vs.\ $E_{1,\text{norm}}$ across the first 24 payload bits (\texttt{'G'}~$|$~\texttt{'3'}~$|$~\texttt{'0'})}
     \end{subfigure}
-    \\[2pt]
-    \begin{subfigure}[b]{0.75\linewidth}
+    \\[1pt]
+    \begin{subfigure}[b]{0.55\linewidth}
         \centering
         \includegraphics[width=\linewidth]{figures/partB/stage5_errors_1m_music.png}
         \caption{Recovered bit stream and bursty bit-error locations at $1.0$~m with background music ($29/504$ errors, $\text{BER} = 5.75\%$)}
     \end{subfigure}
-    \\[2pt]
-    \begin{subfigure}[b]{0.75\linewidth}
+    \\[1pt]
+    \begin{subfigure}[b]{0.55\linewidth}
         \centering
         \includegraphics[width=\linewidth]{figures/partB/stage5_errors_3m.png}
         \caption{Recovered bit stream and bit-error locations at $3.0$~m quiet ($340/504$ errors, $\text{BER} = 67.46\%$ after sync loss)}
